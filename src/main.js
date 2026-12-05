@@ -246,7 +246,36 @@ function createFallbackRobot() {
 
 function loadModel(url, anchor, kind) {
   const human = kind === 'human';
+  const fallbackColor = human ? 0xe89aa4 : 0x43d8ed;
+  let ready = false;
+  let fallback = null;
+  let auraAdded = false;
+
+  const ensureFallback = (reason) => {
+    if (!anchor.userData.model) {
+      fallback = human ? createFallbackBrain() : createFallbackRobot();
+      centerAndScale(fallback, human ? 2.3 : 2.4);
+      anchor.add(fallback);
+      anchor.userData.model = fallback;
+      if (!auraAdded) {
+        addModelAura(anchor, fallbackColor);
+        auraAdded = true;
+      }
+    }
+    if (!ready) {
+      ready = true;
+      markModelReady(kind, false);
+    }
+    if (reason) console.warn('Using procedural fallback for', kind, reason);
+  };
+
+  // Never leave the whole experience locked behind a stalled external asset request.
+  const fallbackTimer = setTimeout(() => {
+    ensureFallback('asset request timed out');
+  }, 9000);
+
   loader.load(url, (gltf) => {
+    clearTimeout(fallbackTimer);
     const model = gltf.scene;
     styleLoadedModel(model, human);
     centerAndScale(model, human ? 2.35 : 2.5);
@@ -256,24 +285,27 @@ function loadModel(url, anchor, kind) {
     } else {
       model.rotation.y = 0.22;
     }
+    if (fallback && fallback.parent === anchor) anchor.remove(fallback);
     anchor.add(model);
     anchor.userData.model = model;
-    addModelAura(anchor, human ? 0xe89aa4 : 0x43d8ed);
-    markModelReady(kind, true);
+    if (!auraAdded) {
+      addModelAura(anchor, fallbackColor);
+      auraAdded = true;
+    }
+    if (!ready) {
+      ready = true;
+      markModelReady(kind, true);
+    }
   }, (progress) => {
-    if (progress.total) {
+    if (progress.total && readyCount < 2) {
       const percent = Math.min(98, Math.round(progress.loaded / progress.total * 100));
       loadingStatus.textContent = human ? 'LOADING BIOLOGICAL MODEL' : 'LOADING ARTIFICIAL MODEL';
       loadingPercent.textContent = String(percent).padStart(2, '0') + '%';
     }
   }, (error) => {
+    clearTimeout(fallbackTimer);
     console.warn('3D model could not be loaded:', kind, error);
-    const fallback = human ? createFallbackBrain() : createFallbackRobot();
-    centerAndScale(fallback, human ? 2.3 : 2.4);
-    anchor.add(fallback);
-    anchor.userData.model = fallback;
-    addModelAura(anchor, human ? 0xe89aa4 : 0x43d8ed);
-    markModelReady(kind, false);
+    ensureFallback('GLB download failed');
   });
 }
 
@@ -547,7 +579,7 @@ function buildArchitecture() {
     const a = nodeLayers[l];
     const b = nodeLayers[l + 1];
     a.forEach((p, i) => {
-      [i, (i + 2) % b.length, (i + 5) % b.length].forEach((j) => {
+      [i % b.length, (i + 2) % b.length, (i + 5) % b.length].forEach((j) => {
         const q = b[j];
         const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, q]), new THREE.LineBasicMaterial({ color: 0x4dcce4, transparent: true, opacity: 0.15 }));
         architectureGroup.add(line);
