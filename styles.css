@@ -197,3 +197,6 @@ button { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+.detail-credit { display: block; color: rgba(165,184,203,.43); font: 7px var(--mono); letter-spacing: .035em; line-height: 1.55; }
+.detail-credit a { color: rgba(176,218,229,.7); text-decoration: none; border-bottom: 1px solid rgba(176,218,229,.2); }
+.detail-credit a:hover { color: #d7f7ff; border-color: rgba(176,218,229,.7); }
