@@ -302,3 +302,18 @@ button { color: inherit; }
   .perceptron-formula { display:none; }
   .perceptron-reset { padding:6px 7px; font-size:6px; }
 }
+
+.perceptron-panel-actions { display:flex; align-items:center; gap:6px; }
+.perceptron-panel.is-collapsed { max-height:46px; overflow:hidden; }
+.perceptron-panel.is-collapsed .perceptron-control-head,
+.perceptron-panel.is-collapsed .perceptron-rows,
+.perceptron-panel.is-collapsed .perceptron-extra,
+.perceptron-panel.is-collapsed .perceptron-result,
+.perceptron-panel.is-collapsed .perceptron-formula { display:none; }
+.perceptron-panel.is-collapsed .perceptron-panel-head { margin:0; }
+@media (max-width: 600px) {
+  .perceptron-panel.is-collapsed { top:52%; max-height:40px; padding:6px 10px; }
+  .perceptron-panel.is-collapsed .perceptron-panel-head { margin:0; }
+  .perceptron-panel-actions { gap:5px; }
+  .perceptron-panel.is-collapsed .perceptron-reset { padding:5px 6px; }
+}
