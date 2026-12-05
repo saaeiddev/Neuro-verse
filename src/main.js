@@ -1101,6 +1101,7 @@ function setDetailTab(kind, tab) {
     architectureGroup.visible = tab === 'architecture';
     attentionGroup.visible = tab === 'attention';
     generationGroup.visible = tab === 'generation';
+    attentionGroup.scale.setScalar(window.innerWidth < 600 ? 0.48 : 1);
   }
   const content = (isHuman ? humanContent : aiContent)[tab];
   document.getElementById('detailKicker').textContent = content.kicker;
@@ -1306,6 +1307,9 @@ function resize() {
     mainStage.scale.setScalar(mobile ? 0.72 : 1);
   } else {
     mainStage.scale.setScalar(mobile ? 0.72 : 1);
+  }
+  if (currentExperience === 'ai' && currentTab === 'attention') {
+    attentionGroup.scale.setScalar(mobile ? 0.48 : 1);
   }
   renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
