@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#070a12" />
+  <meta name="description" content="NeuroVerse — an interactive journey through the human brain and artificial intelligence." />
+  <title>NeuroVerse — Two Minds. One Universe.</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link rel="preconnect" href="https://cdn.mint.gg" crossorigin />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="world" aria-label="Interactive three-dimensional scene showing a human brain and an AI robot"></canvas>
+    <div class="ambient ambient--left"></div>
+    <div class="ambient ambient--right"></div>
+    <div class="grain"></div>
+
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="NeuroVerse home" id="homeBrand">
+        <span class="brand-mark"><span></span><span></span><span></span></span>
+        <span class="brand-name">NEURO<span>VERSE</span></span>
+      </a>
+      <div class="top-center"><span class="live-dot"></span> AN INTERACTIVE EXPLORATION</div>
+      <div class="top-actions">
+        <span class="top-index">01 <i>/</i> 02</span>
+        <button class="sound-toggle" id="soundToggle" type="button" aria-label="Toggle ambient sound" title="Sound is currently off">
+          <span class="sound-bars"><i></i><i></i><i></i><i></i></span>
+          <span>SOUND OFF</span>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero-copy" id="heroCopy" aria-label="Introduction">
+        <div class="eyebrow"><span class="eyebrow-line"></span> THE COGNITIVE FRONTIER <span class="eyebrow-line"></span></div>
+        <h1>Two minds.<br /><em>One universe.</em></h1>
+        <p>One shaped by evolution. One shaped by computation.<br class="desktop-break" /> Step inside the architecture of intelligence.</p>
+      </section>
+
+      <div class="model-label model-label--human" id="humanLabel">
+        <div class="label-top"><span class="label-number">01</span><span class="label-rule"></span><span class="label-tag">BIOLOGICAL INTELLIGENCE</span></div>
+        <h2>Human <span>Mind</span></h2>
+        <p>A living network of neurons, signals<br />and extraordinary connections.</p>
+        <button class="enter-link enter-link--human" type="button" data-enter="human">
+          <span>Explore the brain</span><b>↗</b>
+        </button>
+      </div>
+
+      <div class="model-label model-label--ai" id="aiLabel">
+        <div class="label-top"><span class="label-number">02</span><span class="label-rule"></span><span class="label-tag">ARTIFICIAL INTELLIGENCE</span></div>
+        <h2>Machine <span>Mind</span></h2>
+        <p>A computational universe of data,<br />patterns and emergent capabilities.</p>
+        <button class="enter-link enter-link--ai" type="button" data-enter="ai">
+          <span>Explore artificial intelligence</span><b>↗</b>
+        </button>
+      </div>
+
+      <div class="center-caption" id="centerCaption">
+        <span class="caption-line"></span><span>SELECT A MIND TO ENTER</span><span class="caption-line"></span>
+      </div>
+
+      <div class="scene-footer" id="sceneFooter">
+        <div class="footer-meta"><span class="footer-dot"></span> REAL-TIME 3D ENVIRONMENT</div>
+        <div class="drag-hint"><span class="mouse-icon"><i></i></span> DRAG TO ORBIT <span class="hint-divider">·</span> SCROLL TO ZOOM</div>
+        <div class="footer-coordinates">NV / 001</div>
+      </div>
+
+      <section class="detail-ui" id="detailUI" aria-live="polite" aria-hidden="true">
+        <div class="detail-topline">
+          <button class="back-button" id="backButton" type="button"><span>←</span> BACK TO THE UNIVERSE</button>
+          <div class="detail-index"><span id="detailIndex">01</span><i>/</i> 02</div>
+        </div>
+        <div class="detail-heading">
+          <div class="detail-kicker" id="detailKicker">BIOLOGICAL INTELLIGENCE / 001</div>
+          <h2 id="detailTitle">The neural <em>landscape.</em></h2>
+          <p id="detailDescription">Explore the microscopic architecture that makes thought, memory and perception possible.</p>
+        </div>
+        <div class="detail-tools">
+          <div class="detail-tabs" id="humanTabs">
+            <button type="button" class="detail-tab is-active" data-tab="neuron"><span>01</span> NEURON</button>
+            <button type="button" class="detail-tab" data-tab="synapse"><span>02</span> SYNAPSE</button>
+            <button type="button" class="detail-tab" data-tab="regions"><span>03</span> BRAIN REGIONS</button>
+          </div>
+          <div class="detail-tabs is-hidden" id="aiTabs">
+            <button type="button" class="detail-tab is-active" data-tab="architecture"><span>01</span> ARCHITECTURE</button>
+            <button type="button" class="detail-tab" data-tab="attention"><span>02</span> ATTENTION</button>
+            <button type="button" class="detail-tab" data-tab="generation"><span>03</span> GENERATION</button>
+          </div>
+          <div class="detail-legend" id="detailLegend">
+            <span><i class="legend-dot legend-dot--warm"></i> BIOLOGICAL SIGNAL</span>
+            <span><i class="legend-dot legend-dot--cool"></i> NEURAL ACTIVITY</span>
+          </div>
+        </div>
+        <div class="detail-bottom">
+          <div class="detail-note"><span class="note-index">FIELD NOTE / <b id="noteNumber">001</b></span><span id="fieldNote">A neuron receives information through its dendrites and transmits electrical impulses along its axon.</span></div>
+          <div class="detail-status"><span class="live-dot"></span> SYSTEM ACTIVE</div>
+        </div>
+      </section>
+    </main>
+
+    <div class="loading-screen" id="loadingScreen">
+      <div class="loading-brand"><span class="brand-mark"><span></span><span></span><span></span></span> NEUROVERSE</div>
+      <div class="loading-core"><div class="loading-ring loading-ring--one"></div><div class="loading-ring loading-ring--two"></div><div class="loading-orb"></div></div>
+      <div class="loading-copy"><span id="loadingStatus">INITIALIZING 3D ENVIRONMENT</span><strong id="loadingPercent">00%</strong></div>
+      <div class="loading-track"><span id="loadingBar"></span></div>
+      <div class="loading-foot"><span>HUMAN × MACHINE</span><span>WEBGL / THREE.JS</span></div>
+    </div>
+
+    <div class="transition-screen" id="transitionScreen"></div>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
