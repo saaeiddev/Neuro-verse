@@ -549,7 +549,7 @@ function buildArchitecture() {
     a.forEach((p, i) => {
       [i, (i + 2) % b.length, (i + 5) % b.length].forEach((j) => {
         const q = b[j];
-        const line = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([p, q]), new THREE.LineBasicMaterial({ color: 0x4dcce4, transparent: true, opacity: 0.15 }));
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, q]), new THREE.LineBasicMaterial({ color: 0x4dcce4, transparent: true, opacity: 0.15 }));
         architectureGroup.add(line);
       });
     });
@@ -863,6 +863,7 @@ function resize() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 }
 window.addEventListener('resize', resize);
+resize();
 
 function animate() {
   requestAnimationFrame(animate);
