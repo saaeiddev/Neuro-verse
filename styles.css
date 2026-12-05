@@ -38,6 +38,7 @@ button { color: inherit; }
 .top-center { color: rgba(209,222,238,.53); font-size: 9px; display: flex; align-items: center; gap: 9px; }
 .live-dot { display: inline-block; flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: #75e7c2; box-shadow: 0 0 10px rgba(117,231,194,.7); }
 .top-actions { display: flex; align-items: center; gap: 26px; }
+.scene-chip { display: flex; align-items: center; gap: 8px; color: rgba(218,229,242,.5); font: 8px var(--mono); letter-spacing: .1em; }
 .top-index { color: rgba(218,229,242,.56); font-size: 10px; }
 .top-index i, .detail-index i { color: rgba(218,229,242,.3); font-style: normal; margin: 0 5px; }
 .sound-toggle { display: flex; gap: 9px; align-items: center; background: none; border: 0; padding: 8px 0; color: rgba(218,229,242,.55); font-size: 9px; cursor: pointer; }
@@ -79,7 +80,8 @@ button { color: inherit; }
 .hint-divider { opacity: .3; }
 .footer-coordinates { letter-spacing: .18em; }
 .detail-ui { position: absolute; z-index: 7; inset: 76px 0 0; display: flex; flex-direction: column; padding: 26px 4.2vw 24px; opacity: 0; pointer-events: none; transition: opacity .55s ease; }
-.detail-ui.is-visible { opacity: 1; pointer-events: auto; }
+.detail-ui.is-visible { opacity: 1; pointer-events: none; }
+.back-button, .detail-tab { pointer-events: auto; }
 .detail-topline { display: flex; justify-content: space-between; align-items: center; }
 .back-button { background: transparent; border: 0; padding: 7px 0; color: rgba(210,223,237,.64); font-size: 8px; cursor: pointer; letter-spacing: .1em; display: flex; gap: 10px; align-items: center; }
 .back-button span { font-size: 17px; color: #d3e2ef; transition: transform .2s ease; }
