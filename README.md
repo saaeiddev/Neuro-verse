@@ -2,16 +2,16 @@
 
 **Two minds. One universe.** An interactive Three.js experience exploring biological and artificial intelligence.
 
-## Live preview
-After enabling GitHub Pages for this repository (Settings → Pages → Deploy from a branch → `main` / `/(root)`), the site is served at:
+## Live website
+https://saaeiddev.github.io/Neuro-verse/
 
-`https://saaeiddev.github.io/Neuro-verse/`
+The repository includes a GitHub Actions workflow that validates the JavaScript and deploys the site to GitHub Pages on every push to `main`.
 
 ## Experience
 - Click the human brain to enter a 3D neuron, synapse and brain-regions experience.
 - Click the AI model to explore a visual representation of neural-network architecture, attention and generation.
 - Drag to orbit and scroll to zoom in each 3D scene.
-- Built as a static site: no build step or package installation is required.
+- The interface is responsive and designed for desktop and mobile browsers.
 
 ## Technology
 - Three.js 0.180.0
