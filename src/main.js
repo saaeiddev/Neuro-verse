@@ -776,7 +776,7 @@ function exitExperience() {
     controls.target.set(0, 0.05, 0);
     controls.minDistance = 4.4;
     controls.maxDistance = 12;
-    tweenCamera(new THREE.Vector3(0, 0.25, 8.8), new THREE.Vector3(0, 0.1, 0), 700, () => {
+    tweenCamera(new THREE.Vector3(0, 0.25, homeCameraZ()), new THREE.Vector3(0, 0.1, 0), 700, () => {
       controls.enabled = true;
       currentExperience = null;
       currentTab = null;
@@ -805,9 +805,7 @@ document.getElementById('aiTabs').addEventListener('click', (event) => {
   if (!button || !currentExperience) return;
   setDetailTab('ai', button.dataset.tab);
 });
-document.getElementById('soundToggle').addEventListener('click', () => {
-  showToast('AMBIENT AUDIO IS NOT ENABLED IN THIS BUILD');
-});
+let pendingPick = null;
 
 function getIntersections(event) {
   const rect = renderer.domElement.getBoundingClientRect();
@@ -824,7 +822,7 @@ renderer.domElement.addEventListener('pointermove', (event) => {
 renderer.domElement.addEventListener('pointerdown', (event) => {
   if (currentExperience || readyCount < 2) return;
   const hits = getIntersections(event);
-  if (!hits.length) return;
+  if (!hits.length) { pendingPick = null; return; }
   const match = selectable.find((item) => {
     let node = hits[0].object;
     while (node) {
@@ -833,15 +831,34 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
     }
     return false;
   });
-  if (match) enterExperience(match.kind);
+  pendingPick = match ? { kind: match.kind, x: event.clientX, y: event.clientY } : null;
+});
+renderer.domElement.addEventListener('pointerup', (event) => {
+  if (!pendingPick || currentExperience) return;
+  const distance = Math.hypot(event.clientX - pendingPick.x, event.clientY - pendingPick.y);
+  const kind = pendingPick.kind;
+  pendingPick = null;
+  if (distance < 7) enterExperience(kind);
 });
 renderer.domElement.addEventListener('pointerleave', () => { document.body.style.cursor = 'default'; });
+
+function homeCameraZ() {
+  return window.innerWidth < 600 ? 10.2 : 8.8;
+}
 
 function resize() {
   const width = window.innerWidth;
   const height = window.innerHeight;
+  const mobile = width < 600;
   camera.aspect = width / height;
+  camera.fov = mobile ? 48 : 42;
   camera.updateProjectionMatrix();
+  if (!currentExperience && !cameraTween) {
+    camera.position.z = homeCameraZ();
+    mainStage.scale.setScalar(mobile ? 0.72 : 1);
+  } else {
+    mainStage.scale.setScalar(mobile ? 0.72 : 1);
+  }
   renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 }
