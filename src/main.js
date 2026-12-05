@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 const BRAIN_URL = 'https://cdn.mint.gg/owned-artifacts/3d9baedfa0048146c5822d10afe9e1b92935e15fc7d230970c889ad32eab848c';
 const ROBOT_URL = 'https://cdn.mint.gg/owned-artifacts/6d7df22600d8699c5498419ded3afe9d9590e64a450b80cfbb74620490ef23ab';
+const NEURON_MODEL_URL = 'https://pmyxfhcsxicyyexijngx.supabase.co/storage/v1/object/public/Aizity/3d-assets-360-view/neuron-3d-model-660be535-1935-44a2-921e-aa4036cca9be/aizity-com-neuron-3d-model-660be535-1935-44a2-921e-aa4036cca9be-1792382305789.glb';
+const SYNAPSE_MODEL_URL = 'https://d2ol7oe51mr4n9.cloudfront.net/user_3L2HUTTUyimZBVRyuJqmU0G0PBs/aca87fb8-7111-485a-ac44-15de1b01c297.glb';
 
 const canvas = document.getElementById('world');
 const app = document.getElementById('app');
@@ -67,6 +70,9 @@ detailStage.visible = false;
 
 const clock = new THREE.Clock();
 const loader = new GLTFLoader();
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/libs/draco/');
+loader.setDRACOLoader(dracoLoader);
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const selectable = [];
@@ -354,6 +360,22 @@ detailStage.add(humanDetail);
 const neuronPulseMeshes = [];
 const aiFlowCurves = [];
 const synapseVesicles = [];
+const attentionTokens = [];
+const attentionPickMeshes = [];
+const attentionArcMeshes = [];
+const attentionParticles = [];
+const attentionWeightBars = [];
+const attentionScoreLabels = [];
+const attentionHeadRings = [];
+let attentionQueryIndex = 2;
+let pendingAttentionPick = null;
+let attentionPointerStart = null;
+let synapseTransmissionCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-0.02, 0.92, 0.08),
+  new THREE.Vector3(0.02, 0.38, 0.12),
+  new THREE.Vector3(-0.01, -0.2, 0.1),
+  new THREE.Vector3(0.03, -0.92, 0.08)
+]);
 const neuronAxonCurve = new THREE.CatmullRomCurve3([
   new THREE.Vector3(-0.35, -0.02, 0.02),
   new THREE.Vector3(0.35, -0.12, 0.08),
@@ -393,103 +415,100 @@ const neuronBranchMat = new THREE.MeshStandardMaterial({ color: 0xf1b0ae, roughn
 const nucleusMat = new THREE.MeshPhysicalMaterial({ color: 0xb65a76, roughness: 0.22, clearcoat: 0.8 });
 const axonMat = new THREE.MeshStandardMaterial({ color: 0xd88799, roughness: 0.32, metalness: 0.08, emissive: 0x4d182c, emissiveIntensity: 0.1 });
 
+function loadBiologyModel(url, targetGroup, kind, targetSize) {
+  let settled = false;
+  const fail = (reason) => {
+    if (settled) return;
+    settled = true;
+    console.warn(kind + ' model could not be loaded:', reason);
+    showToast(kind.toUpperCase() + ' MODEL UNAVAILABLE — CHECK CONNECTION');
+    const status = document.getElementById('fieldNote');
+    if (status) status.textContent = kind === 'neuron'
+      ? 'The detailed neuron model could not be reached. Reload the page to retry the model download.'
+      : 'The synapse model could not be reached. Reload the page to retry the model download.';
+  };
+  loader.load(url, (gltf) => {
+    const model = gltf.scene;
+    styleLoadedModel(model, true);
+    centerAndScale(model, targetSize);
+    model.traverse((child) => {
+      if (!child.isMesh) return;
+      child.castShadow = true;
+      child.receiveShadow = true;
+      if (child.material) {
+        child.material.side = THREE.DoubleSide;
+        if ('roughness' in child.material) child.material.roughness = kind === 'neuron' ? 0.64 : 0.43;
+        if ('metalness' in child.material) child.material.metalness = 0.02;
+        child.material.needsUpdate = true;
+      }
+    });
+    targetGroup.add(model);
+    targetGroup.userData.model = model;
+    settled = true;
+
+    const frame = new THREE.Mesh(
+      new THREE.TorusGeometry(kind === 'neuron' ? 1.85 : 1.58, 0.004, 6, 160),
+      new THREE.MeshBasicMaterial({
+        color: kind === 'neuron' ? 0xefa6b2 : 0x70dce7,
+        transparent: true,
+        opacity: 0.2
+      })
+    );
+    frame.rotation.x = Math.PI / 2.15;
+    frame.position.z = -0.42;
+    targetGroup.add(frame);
+    animated.push((t) => {
+      frame.rotation.z = Math.sin(t * 0.12) * 0.05;
+      frame.material.opacity = 0.15 + (Math.sin(t * 0.6) + 1) * 0.035;
+    });
+  }, undefined, (error) => fail(error?.message || 'GLB download failed'));
+}
+
 function buildNeuron() {
-  const soma = new THREE.Mesh(new THREE.SphereGeometry(0.43, 48, 40), somaMat);
-  soma.scale.set(1.05, 0.88, 0.92);
-  soma.position.set(-0.78, 0.02, 0);
-  soma.castShadow = true;
-  neuronGroup.add(soma);
-  const nucleus = new THREE.Mesh(new THREE.SphereGeometry(0.17, 32, 24), nucleusMat);
-  nucleus.position.set(-0.82, 0.03, 0.28);
-  neuronGroup.add(nucleus);
+  // A textured anatomical model replaces the previous smooth procedural cell shapes.
+  loadBiologyModel(NEURON_MODEL_URL, neuronGroup, 'neuron', 3.55);
 
-  const start = new THREE.Vector3(-0.96, 0.08, 0);
-  for (let i = 0; i < 9; i++) {
-    const a = i / 9 * Math.PI * 2;
-    const direction = new THREE.Vector3(Math.cos(a) * (i < 5 ? -1 : 0.65), Math.sin(a), Math.sin(i * 3.1) * 0.45).normalize();
-    addBranch(neuronGroup, start.clone(), direction, 0.88 + (i % 3) * 0.13, 0.052, 2, i + 0.3);
-  }
-
-  addTube(neuronGroup, [
-    new THREE.Vector3(-0.38, -0.12, 0),
-    new THREE.Vector3(0.15, -0.22, 0.03),
-    new THREE.Vector3(0.92, -0.38, 0.02),
-    new THREE.Vector3(1.7, -0.45, -0.03),
-    new THREE.Vector3(2.42, -0.48, -0.04)
-  ], 0.074, axonMat, 72, 12);
-
-  const myelinMat = new THREE.MeshPhysicalMaterial({ color: 0xffc7b4, roughness: 0.24, metalness: 0.08, clearcoat: 0.8 });
-  for (let i = 0; i < 8; i++) {
-    const t = 0.12 + i * 0.098;
-    const p = neuronAxonCurve.getPointAt(Math.min(0.96, t));
-    const bead = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.18, 5, 12), myelinMat);
-    bead.position.copy(p);
-    bead.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), neuronAxonCurve.getTangentAt(Math.min(0.96, t)).normalize());
-    bead.scale.set(0.66, 0.95, 0.66);
-    neuronGroup.add(bead);
-  }
-
-  const terminalMat = new THREE.MeshStandardMaterial({ color: 0xe9a6a8, roughness: 0.3, emissive: 0x7d263b, emissiveIntensity: 0.15 });
-  const terminalStart = new THREE.Vector3(2.34, -0.48, -0.04);
-  const terminalDirs = [
-    new THREE.Vector3(0.6, 0.65, 0.1), new THREE.Vector3(0.7, -0.42, -0.1),
-    new THREE.Vector3(0.5, 0.05, 0.7), new THREE.Vector3(0.55, -0.12, -0.65)
-  ];
-  terminalDirs.forEach((dir, i) => {
-    const end = terminalStart.clone().add(dir);
-    addTube(neuronGroup, [terminalStart.clone(), terminalStart.clone().add(dir.clone().multiplyScalar(0.5)).add(new THREE.Vector3(0, i % 2 ? -0.08 : 0.08, 0)), end], 0.035, terminalMat, 20, 7);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), terminalMat);
-    bulb.position.copy(end);
-    neuronGroup.add(bulb);
-  });
-
-  for (let i = 0; i < 6; i++) {
-    const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 14), new THREE.MeshBasicMaterial({ color: 0xfff0cf, transparent: true, opacity: 0.95 }));
+  // Small crystalline signal markers travel along the axon path without changing the model silhouette.
+  for (let i = 0; i < 4; i++) {
+    const pulse = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.027, 0),
+      new THREE.MeshBasicMaterial({ color: 0xffe6c6, transparent: true, opacity: 0.92 })
+    );
     neuronGroup.add(pulse);
     neuronPulseMeshes.push(pulse);
   }
-  const halo = makeGlow(0xe77f9a, 0.075);
-  halo.position.set(-0.78, 0.02, -0.15);
-  halo.scale.set(0.83, 0.7, 0.72);
-  neuronGroup.add(halo);
-  animated.push((t) => { halo.material.opacity = 0.065 + (Math.sin(t * 1.2) + 1) * 0.025; });
+  const signalLine = new THREE.Mesh(
+    new THREE.TubeGeometry(neuronAxonCurve, 80, 0.004, 5, false),
+    new THREE.MeshBasicMaterial({ color: 0xf3b5bb, transparent: true, opacity: 0.24 })
+  );
+  signalLine.position.z = 0.08;
+  neuronGroup.add(signalLine);
 }
 
 function buildSynapse() {
-  const membraneMat = new THREE.MeshPhysicalMaterial({ color: 0xe9a5ad, roughness: 0.27, metalness: 0.06, clearcoat: 0.85, transparent: true, opacity: 0.92 });
-  const receptorMat = new THREE.MeshStandardMaterial({ color: 0x6ecbd2, roughness: 0.25, metalness: 0.2, emissive: 0x14515a, emissiveIntensity: 0.32 });
-  const pre = new THREE.Mesh(new THREE.SphereGeometry(0.85, 40, 32), membraneMat);
-  pre.scale.set(1.28, 0.8, 0.85);
-  pre.position.set(-1.28, 0.14, 0);
-  synapseGroup.add(pre);
-  const post = new THREE.Mesh(new THREE.SphereGeometry(0.9, 40, 32), new THREE.MeshPhysicalMaterial({ color: 0xb0c3d2, roughness: 0.25, metalness: 0.12, clearcoat: 0.8 }));
-  post.scale.set(1.05, 0.8, 0.85);
-  post.position.set(1.35, -0.15, 0);
-  synapseGroup.add(post);
+  // Multi-part synaptic junction GLB: membranes, vesicles and receptor structures are real model meshes.
+  loadBiologyModel(SYNAPSE_MODEL_URL, synapseGroup, 'synapse', 3.45);
 
-  const gap = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.35, 1.2), new THREE.MeshBasicMaterial({ color: 0x65ddea, transparent: true, opacity: 0.045 }));
-  gap.position.set(0.03, 0, 0);
-  synapseGroup.add(gap);
-
-  for (let i = 0; i < 7; i++) {
-    const x = -0.55 + Math.random() * 1.12;
-    const y = -0.35 + Math.random() * 0.7;
-    const z = -0.42 + Math.random() * 0.84;
-    const vesicle = new THREE.Mesh(new THREE.SphereGeometry(0.045 + Math.random() * 0.02, 12, 12), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffd0ae : 0x82eef5, transparent: true, opacity: 0.9 }));
-    vesicle.position.set(x, y, z);
-    synapseGroup.add(vesicle);
-    synapseVesicles.push(vesicle);
+  const moleculeMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0xffd69a,
+    roughness: 0.24,
+    metalness: 0.06,
+    emissive: 0x9a5d24,
+    emissiveIntensity: 0.48,
+    clearcoat: 0.9
+  });
+  for (let i = 0; i < 8; i++) {
+    const molecule = new THREE.Mesh(new THREE.OctahedronGeometry(0.027 + (i % 3) * 0.006, 1), moleculeMaterial);
+    molecule.rotation.set(i * 0.5, i * 0.8, i * 0.25);
+    synapseGroup.add(molecule);
+    synapseVesicles.push(molecule);
   }
-  for (let i = 0; i < 6; i++) {
-    const receptor = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.15, 4, 8), receptorMat);
-    receptor.position.set(0.72, -0.42 + i * 0.16, 0.58);
-    receptor.rotation.z = Math.PI / 2;
-    synapseGroup.add(receptor);
-  }
-  const synapseLine = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.005, 5, 80), new THREE.MeshBasicMaterial({ color: 0x64e2ee, transparent: true, opacity: 0.26 }));
-  synapseLine.position.set(0.03, 0, -0.1);
-  synapseGroup.add(synapseLine);
-  animated.push((t) => { synapseLine.rotation.z = t * 0.13; });
+  const cleftAxis = new THREE.Mesh(
+    new THREE.TubeGeometry(synapseTransmissionCurve, 60, 0.004, 5, false),
+    new THREE.MeshBasicMaterial({ color: 0x72e7f2, transparent: true, opacity: 0.24 })
+  );
+  cleftAxis.position.z = 0.18;
+  synapseGroup.add(cleftAxis);
 }
 
 function buildRegions() {
@@ -607,32 +626,391 @@ function buildArchitecture() {
   });
 }
 
-function buildAttention() {
-  const plane = new THREE.Group();
-  attentionGroup.add(plane);
-  const cellMaterials = [];
-  const count = 7;
-  const size = 0.42;
-  for (let row = 0; row < count; row++) {
-    for (let col = 0; col < count; col++) {
-      const weight = Math.max(0.08, 1 - Math.abs(row - col) / 5) * (0.4 + Math.random() * 0.6);
-      const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x16465e).lerp(new THREE.Color(0x64e9f4), weight), transparent: true, opacity: 0.25 + weight * 0.58 });
-      const cell = new THREE.Mesh(new THREE.BoxGeometry(size * 0.88, size * 0.88, 0.035), mat);
-      cell.position.set((col - (count - 1) / 2) * size, ((count - 1) / 2 - row) * size, 0);
-      plane.add(cell);
-      cellMaterials.push(mat);
-    }
-  }
-  plane.rotation.set(-0.18, 0.12, -0.06);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.006, 6, 120), new THREE.MeshBasicMaterial({ color: 0x5ce3f2, transparent: true, opacity: 0.3 }));
-  ring.rotation.x = Math.PI / 2.8;
-  attentionGroup.add(ring);
-  animated.push((t) => {
-    cellMaterials.forEach((m, i) => { m.opacity = 0.25 + (0.5 + 0.5 * Math.sin(t * 1.1 + i * 0.7)) * 0.3; });
-    ring.rotation.z = t * 0.08;
-  });
+const attentionVocabulary = ['THE', 'CAT', 'SAT', 'ON', 'THE', 'MAT'];
+const attentionWeightRows = [
+  [0.46, 0.11, 0.09, 0.12, 0.08, 0.10],
+  [0.08, 0.48, 0.13, 0.09, 0.07, 0.11],
+  [0.08, 0.18, 0.43, 0.15, 0.05, 0.07],
+  [0.06, 0.18, 0.33, 0.24, 0.06, 0.09],
+  [0.11, 0.08, 0.09, 0.12, 0.47, 0.09],
+  [0.08, 0.12, 0.16, 0.10, 0.09, 0.41]
+];
+const attentionTokenX = attentionVocabulary.map((_, i) => -2.45 + i * 0.98);
+let attentionCore = null;
+let attentionContextBars = [];
+let attentionPods = [];
+
+function roundedPanelShape(width, height, radius) {
+  const shape = new THREE.Shape();
+  const x = -width / 2;
+  const y = -height / 2;
+  shape.moveTo(x + radius, y);
+  shape.lineTo(x + width - radius, y);
+  shape.quadraticCurveTo(x + width, y, x + width, y + radius);
+  shape.lineTo(x + width, y + height - radius);
+  shape.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  shape.lineTo(x + radius, y + height);
+  shape.quadraticCurveTo(x, y + height, x, y + height - radius);
+  shape.lineTo(x, y + radius);
+  shape.quadraticCurveTo(x, y, x + radius, y);
+  return shape;
 }
 
+function makeCanvasLabel(text, color = '#d9faff', fontSize = 74) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 192;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.font = '600 ' + fontSize + 'px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 20;
+  ctx.fillStyle = color;
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function makeLabelPlane(text, color, width, height, fontSize = 74) {
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, height),
+    new THREE.MeshBasicMaterial({
+      map: makeCanvasLabel(text, color, fontSize),
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    })
+  );
+  return mesh;
+}
+
+function makeAttentionToken(label, index) {
+  const group = new THREE.Group();
+  const accent = index === attentionQueryIndex ? 0x71e8f4 : 0x6a829c;
+  const bodyMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0x15243a,
+    metalness: 0.42,
+    roughness: 0.22,
+    clearcoat: 1,
+    clearcoatRoughness: 0.16,
+    emissive: new THREE.Color(accent),
+    emissiveIntensity: index === attentionQueryIndex ? 0.28 : 0.06,
+    transparent: true,
+    opacity: 0.96
+  });
+  const body = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(roundedPanelShape(0.76, 0.39, 0.12), {
+      depth: 0.13,
+      bevelEnabled: true,
+      bevelSegments: 3,
+      steps: 1,
+      bevelSize: 0.025,
+      bevelThickness: 0.025,
+      curveSegments: 14
+    }),
+    bodyMaterial
+  );
+  body.position.z = -0.08;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  body.userData.tokenIndex = index;
+  group.add(body);
+
+  const labelMesh = makeLabelPlane(label, index === attentionQueryIndex ? '#d5fbff' : '#c1d0df', 0.57, 0.22, 72);
+  labelMesh.position.z = 0.095;
+  group.add(labelMesh);
+
+  const selectionRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.49, 0.008, 7, 72),
+    new THREE.MeshBasicMaterial({ color: 0x64e4ef, transparent: true, opacity: index === attentionQueryIndex ? 0.88 : 0.13 })
+  );
+  selectionRing.position.z = -0.11;
+  group.add(selectionRing);
+  group.userData.selectionRing = selectionRing;
+  group.userData.body = body;
+  group.userData.tokenIndex = index;
+
+  const score = makeLabelPlane('0.00', '#86dce7', 0.28, 0.105, 48);
+  score.position.set(0, 0.36, 0.08);
+  group.add(score);
+  group.userData.scoreLabel = score;
+
+  group.position.set(attentionTokenX[index], -1.48, 0.22);
+  attentionGroup.add(group);
+  attentionTokens.push(group);
+  attentionPickMeshes.push(body);
+  return group;
+}
+
+function clearAttentionArcs() {
+  attentionArcMeshes.forEach((mesh) => {
+    attentionGroup.remove(mesh);
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  });
+  attentionArcMeshes.length = 0;
+  attentionParticles.forEach((item) => {
+    attentionGroup.remove(item.mesh);
+    item.mesh.geometry.dispose();
+    item.mesh.material.dispose();
+  });
+  attentionParticles.length = 0;
+}
+
+function refreshAttentionWeights() {
+  clearAttentionArcs();
+  attentionWeightBars.forEach((bar) => {
+    if (bar) { attentionGroup.remove(bar); bar.geometry.dispose(); bar.material.dispose(); }
+  });
+  attentionWeightBars.length = 0;
+  const weights = attentionWeightRows[attentionQueryIndex];
+
+  attentionTokens.forEach((token, i) => {
+    const selected = i === attentionQueryIndex;
+    token.userData.selectionRing.material.opacity = selected ? 0.95 : 0.12 + weights[i] * 0.38;
+    token.userData.selectionRing.material.color.set(selected ? 0x8bf6ff : 0x718ea8);
+    token.userData.body.material.emissiveIntensity = selected ? 0.36 : 0.04 + weights[i] * 0.12;
+    token.userData.scoreLabel.material.map.dispose();
+    token.userData.scoreLabel.material.map = makeCanvasLabel(weights[i].toFixed(2), selected ? '#b9fbff' : '#94b6cb', 48);
+    token.userData.scoreLabel.material.needsUpdate = true;
+
+    const barHeight = 0.16 + weights[i] * 0.78;
+    const barMaterial = new THREE.MeshStandardMaterial({
+      color: selected ? 0x78eaf4 : (i % 2 ? 0x4c9db8 : 0x817dc8),
+      metalness: 0.3,
+      roughness: 0.26,
+      emissive: selected ? 0x1c98a9 : 0x193b60,
+      emissiveIntensity: 0.38 + weights[i] * 0.35
+    });
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.075, barHeight, 0.075), barMaterial);
+    bar.position.set(attentionTokenX[i], -0.93 + barHeight / 2, -0.13);
+    bar.castShadow = true;
+    attentionGroup.add(bar);
+    attentionWeightBars[i] = bar;
+  });
+
+  // Weighted links from the selected query to the other tokens.
+  const queryPosition = attentionTokens[attentionQueryIndex].position.clone();
+  weights.forEach((weight, i) => {
+    const keyPosition = attentionTokens[i].position.clone();
+    const height = 0.02 + weight * 0.95;
+    const mid = new THREE.Vector3(
+      (queryPosition.x + keyPosition.x) * 0.5,
+      -0.18 + height,
+      0.62 + weight * 0.22
+    );
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(queryPosition.x, queryPosition.y + 0.1, 0.3),
+      mid,
+      new THREE.Vector3(keyPosition.x, keyPosition.y + 0.12, 0.3)
+    ]);
+    const colors = [0x62e3ee, 0xa39aff, 0xf0b77e];
+    const color = colors[i % 3];
+    const tube = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 44, 0.004 + weight * 0.019, 7, false),
+      new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity: 0.2 + weight * 0.68,
+        blending: THREE.AdditiveBlending
+      })
+    );
+    attentionGroup.add(tube);
+    attentionArcMeshes.push(tube);
+
+    const particle = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.026 + weight * 0.018, 0),
+      new THREE.MeshBasicMaterial({ color: 0xd7fbff, transparent: true, opacity: 0.95 })
+    );
+    attentionGroup.add(particle);
+    attentionParticles.push({ mesh: particle, curve, offset: i / 6, speed: 0.055 + weight * 0.04 });
+  });
+
+  if (attentionCore) {
+    attentionCore.material.emissiveIntensity = 0.42 + weights[attentionQueryIndex] * 0.4;
+    attentionCore.scale.setScalar(1 + weights[attentionQueryIndex] * 0.1);
+  }
+}
+
+function buildAttention() {
+  const backgroundCount = 520;
+  const positions = new Float32Array(backgroundCount * 3);
+  const colors = new Float32Array(backgroundCount * 3);
+  for (let i = 0; i < backgroundCount; i++) {
+    positions[i * 3] = (Math.random() - 0.5) * 9;
+    positions[i * 3 + 1] = (Math.random() - 0.5) * 5;
+    positions[i * 3 + 2] = -2.2 - Math.random() * 2;
+    const color = new THREE.Color(i % 3 === 0 ? 0x5ce1ee : i % 3 === 1 ? 0xa49bff : 0xe7b27c);
+    colors[i * 3] = color.r; colors[i * 3 + 1] = color.g; colors[i * 3 + 2] = color.b;
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  starGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 0.014, vertexColors: true, transparent: true, opacity: 0.58, sizeAttenuation: true }));
+  attentionGroup.add(stars);
+  animated.push((t) => { stars.rotation.y = Math.sin(t * 0.08) * 0.025; });
+
+  // Six selectable tokens form the input sequence.
+  attentionVocabulary.forEach((word, index) => makeAttentionToken(word, index));
+
+  // Three-dimensional Query / Key / Value projection devices.
+  const podSpecs = [
+    { letter: 'Q', name: 'QUERY', x: -1.72, color: 0x6fe6f2 },
+    { letter: 'K', name: 'KEY', x: 0, color: 0xa69cff },
+    { letter: 'V', name: 'VALUE', x: 1.72, color: 0xf0b77e }
+  ];
+  podSpecs.forEach((spec, i) => {
+    const pod = new THREE.Group();
+    pod.position.set(spec.x, 0.06, 0.05);
+    const shell = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.36, 1),
+      new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(spec.color).multiplyScalar(0.62),
+        metalness: 0.62,
+        roughness: 0.2,
+        clearcoat: 1,
+        emissive: spec.color,
+        emissiveIntensity: 0.42,
+        transparent: true,
+        opacity: 0.92
+      })
+    );
+    shell.castShadow = true;
+    pod.add(shell);
+    const wire = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.41, 1),
+      new THREE.MeshBasicMaterial({ color: spec.color, wireframe: true, transparent: true, opacity: 0.34 })
+    );
+    pod.add(wire);
+    const letter = makeLabelPlane(spec.letter, '#f4fbff', 0.24, 0.24, 104);
+    letter.position.z = 0.39;
+    pod.add(letter);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.55, 0.006, 6, 96),
+      new THREE.MeshBasicMaterial({ color: spec.color, transparent: true, opacity: 0.52 })
+    );
+    ring.rotation.x = Math.PI / 2.8;
+    pod.add(ring);
+    const title = makeLabelPlane(spec.name, i === 0 ? '#8df1f6' : i === 1 ? '#b8afff' : '#f1c79a', 0.72, 0.13, 38);
+    title.position.y = -0.63;
+    title.position.z = 0.04;
+    pod.add(title);
+    attentionGroup.add(pod);
+    attentionPods.push(pod);
+    animated.push((t) => {
+      shell.rotation.y = t * (i % 2 ? -0.14 : 0.14);
+      wire.rotation.y = -t * 0.1;
+      ring.rotation.z = t * 0.07 * (i % 2 ? -1 : 1);
+      pod.position.y = 0.06 + Math.sin(t * 0.8 + i) * 0.025;
+    });
+  });
+
+  // Multi-head attention core with three separate orbital planes.
+  const coreMat = new THREE.MeshPhysicalMaterial({
+    color: 0x2b758f,
+    metalness: 0.5,
+    roughness: 0.17,
+    transmission: 0.16,
+    thickness: 0.6,
+    clearcoat: 1,
+    emissive: 0x0c809a,
+    emissiveIntensity: 0.58
+  });
+  attentionCore = new THREE.Mesh(new THREE.IcosahedronGeometry(0.52, 3), coreMat);
+  attentionCore.position.set(0, 1.35, -0.18);
+  attentionGroup.add(attentionCore);
+  const coreWire = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.58, 2),
+    new THREE.MeshBasicMaterial({ color: 0x98f7ff, wireframe: true, transparent: true, opacity: 0.36 })
+  );
+  coreWire.position.copy(attentionCore.position);
+  attentionGroup.add(coreWire);
+
+  const ringSpecs = [
+    { radius: 0.78, color: 0x5bdce9, rot: [0.4, 0.1, 0] },
+    { radius: 0.98, color: 0xa49aff, rot: [1.0, 0.4, 0.5] },
+    { radius: 1.18, color: 0xf0b77e, rot: [0.2, 1.0, 0.9] }
+  ];
+  ringSpecs.forEach((spec) => {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(spec.radius, 0.008, 7, 128),
+      new THREE.MeshBasicMaterial({ color: spec.color, transparent: true, opacity: 0.66 })
+    );
+    ring.rotation.set(...spec.rot);
+    ring.position.copy(attentionCore.position);
+    attentionGroup.add(ring);
+    attentionHeadRings.push(ring);
+    animated.push((t) => { ring.rotation.z += 0.0015; ring.rotation.x += 0.0007; });
+  });
+  animated.push((t) => {
+    attentionCore.rotation.y = t * 0.12;
+    attentionCore.rotation.x = Math.sin(t * 0.16) * 0.08;
+    coreWire.rotation.y = -t * 0.16;
+    coreWire.rotation.x = t * 0.08;
+  });
+
+  // Output context vector: a sculptural column of learned value features.
+  const contextGroup = new THREE.Group();
+  contextGroup.position.set(2.42, 1.24, 0.05);
+  const contextFrame = new THREE.Mesh(
+    new THREE.TorusGeometry(0.45, 0.006, 6, 80),
+    new THREE.MeshBasicMaterial({ color: 0x71e7f2, transparent: true, opacity: 0.4 })
+  );
+  contextFrame.rotation.y = Math.PI / 2;
+  contextGroup.add(contextFrame);
+  for (let i = 0; i < 9; i++) {
+    const height = 0.16 + ((i * 7) % 5) * 0.085;
+    const bar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.055, height, 0.055),
+      new THREE.MeshStandardMaterial({
+        color: i % 3 === 0 ? 0x62dce8 : i % 3 === 1 ? 0x9c93ed : 0xe2b27f,
+        metalness: 0.28,
+        roughness: 0.22,
+        emissive: i % 3 === 0 ? 0x165869 : i % 3 === 1 ? 0x393363 : 0x5b3e22,
+        emissiveIntensity: 0.48
+      })
+    );
+    bar.position.set((i - 4) * 0.085, (height - 0.12) * 0.5, Math.sin(i * 0.7) * 0.06);
+    bar.castShadow = true;
+    contextGroup.add(bar);
+    attentionContextBars.push(bar);
+  }
+  const contextLabel = makeLabelPlane('CONTEXT', '#9debf3', 1.0, 0.18, 42);
+  contextLabel.position.set(0, -0.62, 0.04);
+  contextGroup.add(contextLabel);
+  attentionGroup.add(contextGroup);
+
+  // Light projection rails tie Q/K/V to the attention core and output.
+  const railMat = new THREE.MeshBasicMaterial({ color: 0x6cbed1, transparent: true, opacity: 0.16 });
+  const railSpecs = [
+    [new THREE.Vector3(-1.72, 0.48, 0.0), new THREE.Vector3(-0.35, 1.15, -0.06), attentionCore.position.clone()],
+    [new THREE.Vector3(0, 0.48, 0.0), new THREE.Vector3(0, 0.88, -0.06), attentionCore.position.clone()],
+    [new THREE.Vector3(1.72, 0.48, 0.0), new THREE.Vector3(0.9, 1.12, -0.06), attentionCore.position.clone()]
+  ];
+  railSpecs.forEach((points) => {
+    const curve = new THREE.CatmullRomCurve3(points);
+    attentionGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.006, 5, false), railMat));
+  });
+
+  // Low-profile weight bars and live attention arcs.
+  refreshAttentionWeights();
+}
+
+function selectAttentionQuery(index) {
+  if (index < 0 || index >= attentionTokens.length) return;
+  attentionQueryIndex = index;
+  refreshAttentionWeights();
+
+  const token = attentionVocabulary[index];
+  const note = document.getElementById('fieldNote');
+  if (note) note.textContent = 'Query token: "' + token + '". The brighter and thicker links carry more attention weight; the model combines the value vectors into a context-aware representation.';
+  const description = document.getElementById('detailDescription');
+  if (description) description.textContent = 'The query is now "' + token.toLowerCase() + '". Watch how the attention weights and connection strengths change across the sentence.';
+}
 function buildGeneration() {
   const inputMat = new THREE.MeshStandardMaterial({ color: 0x5e95b7, metalness: 0.35, roughness: 0.3, emissive: 0x164258, emissiveIntensity: 0.4 });
   const outputMat = new THREE.MeshStandardMaterial({ color: 0x76e5ec, metalness: 0.2, roughness: 0.24, emissive: 0x1b8c9f, emissiveIntensity: 0.65 });
@@ -665,16 +1043,16 @@ buildGeneration();
 const humanContent = {
   neuron: {
     kicker: 'BIOLOGICAL INTELLIGENCE / 001',
-    title: 'The neural <em>landscape.</em>',
-    description: 'A neuron is a living information unit. Follow the pathways that turn electrical activity into communication.',
-    note: 'Dendrites receive incoming information. The axon carries an electrical impulse toward the next cell.',
+    title: 'A living <em>network.</em>',
+    description: 'Inspect a textured anatomical nerve cell: branching dendrites, a cell body and the long axon that carries its signal.',
+    note: 'Dendrites receive incoming signals, the soma integrates them, and the axon carries the action potential toward terminal branches.',
     number: '001'
   },
   synapse: {
     kicker: 'BIOLOGICAL INTELLIGENCE / 002',
-    title: 'Between two <em>worlds.</em>',
-    description: 'Zoom into the synaptic cleft, where one neuron passes a chemical message to another.',
-    note: 'Neurotransmitters cross the synaptic cleft and bind to receptors on the receiving neuron.',
+    title: 'The synaptic <em>junction.</em>',
+    description: 'Enter the microscopic connection where one neuron releases chemical messengers and another receives them.',
+    note: 'Synaptic vesicles release neurotransmitters into the cleft; receptors on the postsynaptic membrane convert the chemical message into a new signal.',
     number: '002'
   },
   regions: {
@@ -695,9 +1073,9 @@ const aiContent = {
   },
   attention: {
     kicker: 'ARTIFICIAL INTELLIGENCE / 002',
-    title: 'The power of <em>attention.</em>',
-    description: 'Attention mechanisms let a model relate each element of an input to other relevant elements.',
-    note: 'Self-attention computes contextual relationships between tokens, helping a model focus on useful information.',
+    title: 'Where tokens <em>connect.</em>',
+    description: 'Self-attention lets each token score the relevance of every other token, then blends their value vectors into a context-aware representation.',
+    note: 'Select a token to change the query. Stronger and brighter links indicate greater attention weight; the weighted values form the context output.',
     number: '002'
   },
   generation: {
@@ -733,7 +1111,22 @@ function setDetailTab(kind, tab) {
   document.getElementById('detailIndex').textContent = isHuman ? '01' : '02';
   document.getElementById('detailLegend').innerHTML = isHuman
     ? '<span><i class="legend-dot legend-dot--warm"></i> BIOLOGICAL SIGNAL</span><span><i class="legend-dot legend-dot--cool"></i> NEURAL ACTIVITY</span>'
-    : '<span><i class="legend-dot legend-dot--cool"></i> DATA FLOW</span><span><i class="legend-dot legend-dot--warm"></i> MODEL WEIGHTS</span>';
+    : (tab === 'attention'
+      ? '<span><i class="legend-dot legend-dot--cool"></i> ATTENTION WEIGHTS</span><span><i class="legend-dot legend-dot--warm"></i> MULTI-HEAD FLOW</span>'
+      : '<span><i class="legend-dot legend-dot--cool"></i> DATA FLOW</span><span><i class="legend-dot legend-dot--warm"></i> MODEL WEIGHTS</span>');
+  const credit = document.getElementById('detailCredit');
+  if (credit) {
+    if (isHuman && tab === 'neuron') credit.innerHTML = '3D MODEL: <a href="https://aizity.com/assets/free-3d-model-download/neuron-3d-model" target="_blank" rel="noreferrer">“Neuron” by Jackieson888 · CC BY 4.0</a>';
+    else if (isHuman && tab === 'synapse') credit.innerHTML = '3D MODEL: <a href="https://www.innerscene.com/tools/library/3d-parts/enlarged-synapse-model-49ebf432" target="_blank" rel="noreferrer">Enlarged synapse model · CC0</a>';
+    else if (!isHuman && tab === 'attention') credit.textContent = 'INTERACTIVE TRANSFORMER SELF-ATTENTION EXPLORER · SELECT A TOKEN';
+    else credit.textContent = '';
+  }
+  if (!isHuman && tab === 'attention') {
+    const note = document.getElementById('fieldNote');
+    if (note) note.textContent = attentionWeightRows[attentionQueryIndex][attentionQueryIndex] >= 0
+      ? 'Select any token in the 3D sentence to change the query. The attention weights, links and context representation update together.'
+      : 'Select a token to explore its attention weights.';
+  }
   const tabRoot = document.getElementById(isHuman ? 'humanTabs' : 'aiTabs');
   tabRoot.querySelectorAll('.detail-tab').forEach((button) => button.classList.toggle('is-active', button.dataset.tab === tab));
 }
@@ -852,7 +1245,21 @@ renderer.domElement.addEventListener('pointermove', (event) => {
   const hits = getIntersections(event);
   document.body.style.cursor = hits.length ? 'pointer' : 'grab';
 });
+function getAttentionIntersections(event) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  return raycaster.intersectObjects(attentionPickMeshes, false);
+}
+
 renderer.domElement.addEventListener('pointerdown', (event) => {
+  if (currentExperience === 'ai' && currentTab === 'attention') {
+    const hits = getAttentionIntersections(event);
+    pendingAttentionPick = hits.length ? hits[0].object.userData.tokenIndex : null;
+    attentionPointerStart = { x: event.clientX, y: event.clientY };
+    return;
+  }
   if (currentExperience || readyCount < 2) return;
   const hits = getIntersections(event);
   if (!hits.length) { pendingPick = null; return; }
@@ -867,6 +1274,14 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   pendingPick = match ? { kind: match.kind, x: event.clientX, y: event.clientY } : null;
 });
 renderer.domElement.addEventListener('pointerup', (event) => {
+  if (pendingAttentionPick !== null && attentionPointerStart) {
+    const distance = Math.hypot(event.clientX - attentionPointerStart.x, event.clientY - attentionPointerStart.y);
+    const index = pendingAttentionPick;
+    pendingAttentionPick = null;
+    attentionPointerStart = null;
+    if (distance < 8) selectAttentionQuery(index);
+    return;
+  }
   if (!pendingPick || currentExperience) return;
   const distance = Math.hypot(event.clientX - pendingPick.x, event.clientY - pendingPick.y);
   const kind = pendingPick.kind;
@@ -930,9 +1345,13 @@ function animate() {
     pulse.scale.setScalar(0.8 + (Math.sin(t * 8 + i) + 1) * 0.17);
   });
   synapseVesicles.forEach((v, i) => {
-    const phase = (t * 0.19 + i / synapseVesicles.length) % 1;
-    v.position.x = -0.52 + phase * 1.08;
-    v.position.y += Math.sin(t * 2.3 + i) * 0.0008;
+    const phase = (t * 0.11 + i / synapseVesicles.length) % 1;
+    v.position.copy(synapseTransmissionCurve.getPointAt(phase));
+    v.rotation.x += delta * 0.7;
+    v.rotation.y += delta * 0.5;
+  });
+  attentionParticles.forEach((item) => {
+    item.mesh.position.copy(item.curve.getPointAt((t * item.speed + item.offset) % 1));
   });
   aiFlowDots.forEach((item) => item.mesh.position.copy(item.curve.getPointAt((t * 0.11 + item.offset) % 1)));
   aiFlowCurves.forEach((item) => {
