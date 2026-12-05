@@ -1159,10 +1159,10 @@ function updatePerceptronVisuals() {
   const inputLabels = perceptronState.inputs.map((v, i) => 'x' + (i + 1) + '=' + signedNumber(v)).join('  ·  ');
   const weightLabels = perceptronState.weights.map((v, i) => 'w' + (i + 1) + '=' + signedNumber(v)).join('  ·  ');
   const formulaParts = perceptronState.inputs.map((value, i) => {
-    const weight = perceptronState.weights[i];
-    return (i ? (value * weight < 0 ? ' − ' : ' + ') : '') + Math.abs(value).toFixed(2) + '×' + Math.abs(weight).toFixed(2);
+    const product = value * perceptronState.weights[i];
+    const sign = product < 0 ? (i === 0 ? '− ' : ' − ') : (i === 0 ? '' : ' + ');
+    return sign + Math.abs(value).toFixed(2) + '×' + Math.abs(perceptronState.weights[i]).toFixed(2);
   });
-  const positiveTerms = perceptronState.inputs.reduce((sum, value, i) => sum + value * perceptronState.weights[i], 0);
   const formula = formulaParts.join('') + (perceptronState.bias < 0 ? ' − ' : ' + ') + Math.abs(perceptronState.bias).toFixed(2);
   const panel = document.getElementById('perceptronPanel');
   if (panel) {
