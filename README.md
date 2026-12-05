@@ -13,6 +13,11 @@ The repository includes a GitHub Actions workflow that validates the JavaScript 
 - Drag to orbit and scroll to zoom in each 3D scene.
 - The interface is responsive and designed for desktop and mobile browsers.
 
+
+## Artificial neuron laboratory
+- The AI experience opens with a live 3D single-layer perceptron: four adjustable inputs, four signed weights, a bias term and selectable Sigmoid, ReLU or Step activation.
+- The weighted sum and activated output update in real time; signal pulses animate through the input paths, computational core and output axon.
+
 ## Technology
 - Three.js 0.180.0
 - GLTFLoader and OrbitControls
