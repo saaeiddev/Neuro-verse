@@ -352,6 +352,7 @@ humanDetail.add(neuronGroup, synapseGroup, regionsGroup);
 detailStage.add(humanDetail);
 
 const neuronPulseMeshes = [];
+const aiFlowCurves = [];
 const synapseVesicles = [];
 const neuronAxonCurve = new THREE.CatmullRomCurve3([
   new THREE.Vector3(-0.35, -0.02, 0.02),
