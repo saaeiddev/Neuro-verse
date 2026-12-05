@@ -1379,7 +1379,7 @@ const humanContent = {
     kicker: 'BIOLOGICAL INTELLIGENCE / 001',
     title: 'A living <em>network.</em>',
     description: 'Explore a cortical neuron rebuilt from a published laboratory tracing, with measured soma, axon, basal dendrites and apical dendritic branches.',
-    note: 'This 3D form is built from a published Golgi–Cox reconstruction: 493 measured bifurcations, 500 terminal tips, a soma, dendritic arbor and axon.',
+    note: 'This 3D form is built from a published Golgi–Cox reconstruction: 492 measured bifurcations, 500 terminal tips, a soma, dendritic arbor and axon.',
     number: '001'
   },
   synapse: {
