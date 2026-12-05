@@ -1750,8 +1750,13 @@ function setDetailTab(kind, tab) {
     if (panel) panel.classList.toggle('is-hidden', tab !== 'perceptron');
     if (tab === 'perceptron') {
       const mobile = window.innerWidth < 600;
-      perceptronGroup.scale.setScalar(mobile ? 0.52 : 1);
-      perceptronGroup.position.set(mobile ? 0 : -0.55, mobile ? 1.38 : 0, 0);
+      perceptronGroup.scale.setScalar(mobile ? 0.52 : 0.88);
+      perceptronGroup.position.set(mobile ? 0 : -0.85, mobile ? 0.65 : -0.58, 0);
+      if (panel) {
+        panel.classList.toggle('is-collapsed', mobile);
+        const toggle = document.getElementById('perceptronTogglePanel');
+        if (toggle) toggle.textContent = mobile ? 'TUNE +' : 'HIDE −';
+      }
       camera.position.set(0, mobile ? 0.2 : 0.18, mobile ? 8.7 : 6.6);
       controls.target.set(0, mobile ? 0.9 : 0, 0);
       updatePerceptronVisuals();
@@ -1936,6 +1941,11 @@ document.getElementById('perceptronFire').addEventListener('click', () => {
   perceptronFireStart = clock.elapsedTime;
   showToast('SIGNAL PROPAGATING THROUGH THE NEURON');
 });
+document.getElementById('perceptronTogglePanel').addEventListener('click', () => {
+  const panel = document.getElementById('perceptronPanel');
+  const collapsed = panel.classList.toggle('is-collapsed');
+  document.getElementById('perceptronTogglePanel').textContent = collapsed ? 'TUNE +' : 'HIDE −';
+});
 
 let pendingPick = null;
 
@@ -2017,8 +2027,14 @@ function resize() {
     attentionGroup.scale.setScalar(mobile ? 0.48 : 1);
   }
   if (currentExperience === 'ai' && currentTab === 'perceptron') {
-    perceptronGroup.scale.setScalar(mobile ? 0.52 : 1);
-    perceptronGroup.position.set(mobile ? 0 : -0.55, mobile ? 1.38 : 0, 0);
+    perceptronGroup.scale.setScalar(mobile ? 0.52 : 0.88);
+    perceptronGroup.position.set(mobile ? 0 : -0.85, mobile ? 0.65 : -0.58, 0);
+    const panel = document.getElementById('perceptronPanel');
+    if (panel) {
+      panel.classList.toggle('is-collapsed', mobile);
+      const toggle = document.getElementById('perceptronTogglePanel');
+      if (toggle) toggle.textContent = mobile ? 'TUNE +' : 'HIDE −';
+    }
     camera.position.z = mobile ? 8.7 : 6.6;
     controls.target.set(0, mobile ? 0.9 : 0, 0);
   }
