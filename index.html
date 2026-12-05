@@ -89,15 +89,51 @@
             <button type="button" class="detail-tab" data-tab="regions"><span>03</span> BRAIN REGIONS</button>
           </div>
           <div class="detail-tabs is-hidden" id="aiTabs">
-            <button type="button" class="detail-tab is-active" data-tab="architecture"><span>01</span> ARCHITECTURE</button>
-            <button type="button" class="detail-tab" data-tab="attention"><span>02</span> ATTENTION</button>
-            <button type="button" class="detail-tab" data-tab="generation"><span>03</span> GENERATION</button>
+            <button type="button" class="detail-tab is-active" data-tab="perceptron"><span>01</span> PERCEPTRON</button>
+            <button type="button" class="detail-tab" data-tab="architecture"><span>02</span> ARCHITECTURE</button>
+            <button type="button" class="detail-tab" data-tab="attention"><span>03</span> ATTENTION</button>
+            <button type="button" class="detail-tab" data-tab="generation"><span>04</span> GENERATION</button>
           </div>
           <div class="detail-legend" id="detailLegend">
             <span><i class="legend-dot legend-dot--warm"></i> BIOLOGICAL SIGNAL</span>
             <span><i class="legend-dot legend-dot--cool"></i> NEURAL ACTIVITY</span>
           </div>
         </div>
+        <section class="perceptron-panel is-hidden" id="perceptronPanel" aria-label="Interactive perceptron controls">
+          <div class="perceptron-panel-head">
+            <div class="perceptron-panel-title"><span>NEURAL UNIT / 01</span><strong>PERCEPTRON LAB</strong></div>
+            <button type="button" id="perceptronReset" class="perceptron-reset">RESET ↺</button>
+          </div>
+          <div class="perceptron-control-head"><span>INPUT SIGNALS</span><span>LEARNED WEIGHTS</span></div>
+          <div class="perceptron-rows">
+            <div class="perceptron-row">
+              <label class="perceptron-control"><span><b>X1</b><small>INPUT</small><output id="pInputValue0">0.75</output></span><input id="pInput0" type="range" min="-1" max="1" step="0.01" value="0.75" /></label>
+              <label class="perceptron-control"><span><b>W1</b><small>WEIGHT</small><output id="pWeightValue0">+0.80</output></span><input id="pWeight0" type="range" min="-2" max="2" step="0.05" value="0.8" /></label>
+            </div>
+            <div class="perceptron-row">
+              <label class="perceptron-control"><span><b>X2</b><small>INPUT</small><output id="pInputValue1">0.55</output></span><input id="pInput1" type="range" min="-1" max="1" step="0.01" value="0.55" /></label>
+              <label class="perceptron-control"><span><b>W2</b><small>WEIGHT</small><output id="pWeightValue1">−0.50</output></span><input id="pWeight1" type="range" min="-2" max="2" step="0.05" value="-0.5" /></label>
+            </div>
+            <div class="perceptron-row">
+              <label class="perceptron-control"><span><b>X3</b><small>INPUT</small><output id="pInputValue2">0.90</output></span><input id="pInput2" type="range" min="-1" max="1" step="0.01" value="0.9" /></label>
+              <label class="perceptron-control"><span><b>W3</b><small>WEIGHT</small><output id="pWeightValue2">+1.10</output></span><input id="pWeight2" type="range" min="-2" max="2" step="0.05" value="1.1" /></label>
+            </div>
+            <div class="perceptron-row">
+              <label class="perceptron-control"><span><b>X4</b><small>INPUT</small><output id="pInputValue3">0.40</output></span><input id="pInput3" type="range" min="-1" max="1" step="0.01" value="0.4" /></label>
+              <label class="perceptron-control"><span><b>W4</b><small>WEIGHT</small><output id="pWeightValue3">+0.60</output></span><input id="pWeight3" type="range" min="-2" max="2" step="0.05" value="0.6" /></label>
+            </div>
+          </div>
+          <div class="perceptron-extra">
+            <label class="perceptron-bias"><span>BIAS <output id="pBiasValue">−0.20</output></span><input id="pBias" type="range" min="-2" max="2" step="0.05" value="-0.2" /></label>
+            <label class="perceptron-activation"><span>ACTIVATION</span><select id="pActivation"><option value="sigmoid">SIGMOID</option><option value="relu">RELU</option><option value="step">STEP</option></select></label>
+          </div>
+          <div class="perceptron-result">
+            <div><span>WEIGHTED SUM · z</span><strong id="pNet">+1.36</strong></div>
+            <div><span>NEURON OUTPUT</span><strong id="pOutput">0.80</strong></div>
+            <button type="button" id="perceptronFire">FIRE SIGNAL <b>↗</b></button>
+          </div>
+          <div class="perceptron-formula"><span>z = Σ (xᵢ × wᵢ) + b</span><output id="pFormula">0.75×0.80 − 0.55×0.50 + 0.90×1.10 + 0.40×0.60 − 0.20</output></div>
+        </section>
         <div class="detail-bottom">
           <div class="detail-note"><span class="note-index">FIELD NOTE / <b id="noteNumber">001</b></span><span id="fieldNote">A neuron receives information through its dendrites and transmits electrical impulses along its axon.</span><span class="detail-credit" id="detailCredit"></span></div>
           <div class="detail-status"><span class="live-dot"></span> SYSTEM ACTIVE</div>
