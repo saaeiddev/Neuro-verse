@@ -272,7 +272,7 @@ button { color: inherit; }
     left:15px;
     right:15px;
     width:auto;
-    max-height:32vh;
+    max-height:26vh;
     padding:11px 12px;
     border-color:rgba(112,220,237,.18);
     background:linear-gradient(145deg,rgba(8,19,30,.94),rgba(7,13,23,.9));
