@@ -569,12 +569,12 @@ function addNeuronSpines(parent, dendriteSegments) {
 
 function buildNeuronFromSWC(sourceText) {
   const nodes = new Map();
-  const records = sourceText.split(/\\r?\\n/);
+  const records = sourceText.split(/\r?\n/);
 
   for (const line of records) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith('#')) continue;
-    const values = trimmed.split(/\\s+/);
+    const values = trimmed.split(/\s+/);
     if (values.length < 7) continue;
 
     const id = Number(values[0]);
@@ -769,6 +769,11 @@ function buildNeuronFromSWC(sourceText) {
     neuronModel.add(signalLine);
   }
 
+  neuronPulseMeshes.forEach((pulse) => {
+    neuronGroup.remove(pulse);
+    neuronModel.add(pulse);
+  });
+
   neuronGroup.add(neuronModel);
   neuronGroup.userData.model = neuronModel;
   neuronGroup.scale.setScalar(window.innerWidth < 600 ? 0.53 : 1);
@@ -784,10 +789,15 @@ function buildNeuronFromSWC(sourceText) {
 
 async function loadReconstructedNeuron() {
   try {
-    const response = await fetch('./assets/fig7-cortical-neuron.CNG.swc', { cache: 'force-cache' });
+    const response = await fetch('./assets/fig7-cortical-neuron.swc.gz.b64', { cache: 'force-cache' });
     if (!response.ok) throw new Error('Morphology file returned HTTP ' + response.status);
-    const text = await response.text();
-    buildNeuronFromSWC(text);
+    const encoded = (await response.text()).trim();
+    const binary = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
+    if (typeof DecompressionStream === 'undefined') throw new Error('This browser does not support gzip decompression.');
+    const decompressed = new Response(
+      new Blob([binary]).stream().pipeThrough(new DecompressionStream('gzip'))
+    );
+    buildNeuronFromSWC(await decompressed.text());
   } catch (error) {
     console.error('Could not load reconstructed neuron morphology:', error);
     showToast('NEURON MORPHOLOGY COULD NOT BE LOADED');
