@@ -200,3 +200,105 @@ button { color: inherit; }
 .detail-credit { display: block; color: rgba(165,184,203,.43); font: 7px var(--mono); letter-spacing: .035em; line-height: 1.55; }
 .detail-credit a { color: rgba(176,218,229,.7); text-decoration: none; border-bottom: 1px solid rgba(176,218,229,.2); }
 .detail-credit a:hover { color: #d7f7ff; border-color: rgba(176,218,229,.7); }
+
+/* Perceptron — a live single-neuron laboratory */
+.perceptron-panel {
+  position: absolute;
+  z-index: 9;
+  top: 25.5%;
+  right: 4.2vw;
+  width: 300px;
+  max-height: 59vh;
+  overflow-y: auto;
+  padding: 16px;
+  border: 1px solid rgba(112, 220, 237, .2);
+  border-radius: 5px;
+  background: linear-gradient(145deg, rgba(10, 23, 36, .9), rgba(7, 13, 23, .82));
+  box-shadow: 0 18px 56px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(198, 246, 255, .05);
+  backdrop-filter: blur(20px);
+  pointer-events: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(99, 214, 231, .3) transparent;
+}
+.perceptron-panel.is-hidden { display: none; }
+.perceptron-panel-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:15px; }
+.perceptron-panel-title { display:flex; flex-direction:column; gap:5px; }
+.perceptron-panel-title span, .perceptron-control-head, .perceptron-control small,
+.perceptron-extra label > span, .perceptron-result span, .perceptron-formula {
+  font-family:var(--mono); letter-spacing:.09em;
+}
+.perceptron-panel-title span { color:rgba(143,226,239,.58); font-size:7px; }
+.perceptron-panel-title strong { color:#e7fbff; font:600 12px var(--sans); letter-spacing:.12em; }
+.perceptron-reset { border:1px solid rgba(135,220,234,.18); background:rgba(103,214,231,.05); padding:7px 8px; color:rgba(188,238,245,.72); font:7px var(--mono); letter-spacing:.08em; cursor:pointer; }
+.perceptron-reset:hover { border-color:rgba(113,233,246,.55); color:#e3fcff; }
+.perceptron-control-head { display:grid; grid-template-columns:1fr 1fr; gap:12px; color:rgba(174,199,215,.36); font-size:6px; margin-bottom:7px; }
+.perceptron-rows { display:flex; flex-direction:column; gap:8px; }
+.perceptron-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.perceptron-control { display:flex; min-width:0; flex-direction:column; gap:5px; }
+.perceptron-control > span { display:flex; align-items:baseline; gap:6px; min-width:0; }
+.perceptron-control b { color:#d9faff; font:500 9px var(--mono); }
+.perceptron-control small { color:rgba(163,190,208,.42); font-size:5px; }
+.perceptron-control output { margin-left:auto; color:#a9f5fc; font:8px var(--mono); font-variant-numeric:tabular-nums; }
+.perceptron-control:nth-child(2) output { color:#f0bbca; }
+.perceptron-panel input[type="range"] { width:100%; height:3px; margin:3px 0 2px; accent-color:#62dce9; cursor:pointer; background:rgba(131,171,192,.18); }
+.perceptron-panel input[type="range"]::-webkit-slider-thumb { width:10px; height:10px; border-radius:50%; background:#9cf4fb; border:1px solid #e6ffff; box-shadow:0 0 9px rgba(92,226,239,.45); -webkit-appearance:none; }
+.perceptron-panel input[type="range"]::-moz-range-thumb { width:9px; height:9px; border-radius:50%; background:#9cf4fb; border:1px solid #e6ffff; box-shadow:0 0 9px rgba(92,226,239,.45); }
+.perceptron-extra { display:grid; grid-template-columns:1fr .9fr; gap:12px; align-items:end; margin-top:14px; padding-top:11px; border-top:1px solid rgba(197,222,235,.09); }
+.perceptron-bias { display:flex; flex-direction:column; gap:5px; }
+.perceptron-bias > span { display:flex; align-items:baseline; justify-content:space-between; color:rgba(178,205,220,.5); font-size:6px; }
+.perceptron-bias output { color:#a8f3fb; font-size:8px; }
+.perceptron-activation { display:flex; flex-direction:column; gap:5px; }
+.perceptron-activation > span { color:rgba(178,205,220,.5); font-size:6px; }
+.perceptron-activation select { width:100%; height:25px; padding:0 7px; color:#d8f8fb; background:#0b1c29; border:1px solid rgba(115,207,225,.2); border-radius:2px; font:7px var(--mono); letter-spacing:.07em; outline:none; }
+.perceptron-result { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:13px; }
+.perceptron-result > div { display:flex; flex-direction:column; gap:5px; padding:9px 8px; border:1px solid rgba(128,217,231,.1); background:rgba(78,179,198,.055); }
+.perceptron-result span { color:rgba(171,201,216,.45); font-size:5px; white-space:nowrap; }
+.perceptron-result strong { color:#c6fbff; font:500 15px var(--mono); font-variant-numeric:tabular-nums; }
+#perceptronFire { grid-column:1 / -1; display:flex; align-items:center; justify-content:center; gap:12px; padding:9px 10px; margin-top:2px; color:#07202a; background:linear-gradient(100deg,#74e5ef,#b1f5f5); border:0; font:600 7px var(--mono); letter-spacing:.12em; cursor:pointer; }
+#perceptronFire:hover { filter:brightness(1.12); }
+#perceptronFire b { font-size:12px; font-weight:400; }
+.perceptron-formula { margin-top:11px; padding-top:9px; border-top:1px solid rgba(197,222,235,.08); color:rgba(160,197,213,.43); font-size:6px; line-height:1.75; overflow-wrap:anywhere; }
+.perceptron-formula output { display:block; margin-top:4px; color:rgba(199,234,240,.7); font-size:6px; letter-spacing:0; }
+.detail-ui.ai-mode #detailCredit { color:rgba(167,213,225,.52); }
+@media (max-width: 900px) and (min-width: 601px) {
+  .perceptron-panel { right:3vw; width:270px; top:27%; padding:13px; }
+  .perceptron-row { gap:8px; }
+}
+@media (max-width: 600px) {
+  .detail-ui #aiTabs { overflow-x:auto; }
+  .detail-ui #aiTabs .detail-tab { white-space:nowrap; padding:9px 6px; font-size:5.7px; }
+  .perceptron-panel {
+    top:39%;
+    left:15px;
+    right:15px;
+    width:auto;
+    max-height:32vh;
+    padding:11px 12px;
+    border-color:rgba(112,220,237,.18);
+    background:linear-gradient(145deg,rgba(8,19,30,.94),rgba(7,13,23,.9));
+  }
+  .perceptron-panel-head { margin-bottom:8px; }
+  .perceptron-panel-title { gap:3px; }
+  .perceptron-panel-title span { font-size:6px; }
+  .perceptron-panel-title strong { font-size:10px; }
+  .perceptron-control-head { margin-bottom:5px; font-size:5px; }
+  .perceptron-rows { gap:5px; }
+  .perceptron-row { gap:9px; }
+  .perceptron-control { gap:2px; }
+  .perceptron-control > span { gap:4px; }
+  .perceptron-control b { font-size:8px; }
+  .perceptron-control small { font-size:4.5px; }
+  .perceptron-control output { font-size:7px; }
+  .perceptron-panel input[type="range"] { height:2px; margin:2px 0; }
+  .perceptron-panel input[type="range"]::-webkit-slider-thumb { width:9px; height:9px; }
+  .perceptron-extra { gap:9px; margin-top:8px; padding-top:7px; }
+  .perceptron-bias > span, .perceptron-activation > span { font-size:5px; }
+  .perceptron-activation select { height:22px; font-size:6px; }
+  .perceptron-result { margin-top:8px; gap:6px; }
+  .perceptron-result > div { padding:6px 7px; gap:3px; }
+  .perceptron-result span { font-size:4.5px; }
+  .perceptron-result strong { font-size:12px; }
+  #perceptronFire { padding:7px; font-size:6px; }
+  .perceptron-formula { display:none; }
+  .perceptron-reset { padding:6px 7px; font-size:6px; }
+}
