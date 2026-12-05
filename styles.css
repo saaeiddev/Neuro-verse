@@ -312,7 +312,7 @@ button { color: inherit; }
 .perceptron-panel.is-collapsed .perceptron-formula { display:none; }
 .perceptron-panel.is-collapsed .perceptron-panel-head { margin:0; }
 @media (max-width: 600px) {
-  .perceptron-panel.is-collapsed { top:52%; max-height:40px; padding:6px 10px; }
+  .perceptron-panel.is-collapsed { top:64%; max-height:40px; padding:6px 10px; }
   .perceptron-panel.is-collapsed .perceptron-panel-head { margin:0; }
   .perceptron-panel-actions { gap:5px; }
   .perceptron-panel.is-collapsed .perceptron-reset { padding:5px 6px; }
