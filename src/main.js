@@ -883,15 +883,317 @@ function attachRegionBrain() {
 }
 
 const aiDetail = new THREE.Group();
+const perceptronGroup = new THREE.Group();
 const architectureGroup = new THREE.Group();
 const attentionGroup = new THREE.Group();
 const generationGroup = new THREE.Group();
-aiDetail.add(architectureGroup, attentionGroup, generationGroup);
+aiDetail.add(perceptronGroup, architectureGroup, attentionGroup, generationGroup);
 detailStage.add(aiDetail);
+perceptronGroup.visible = false;
+architectureGroup.visible = false;
 attentionGroup.visible = false;
 generationGroup.visible = false;
 const aiOrbitRings = [];
 const aiFlowDots = [];
+const perceptronState = {
+  inputs: [0.75, 0.55, 0.90, 0.40],
+  weights: [0.80, -0.50, 1.10, 0.60],
+  bias: -0.20,
+  activation: 'sigmoid'
+};
+let perceptronVisuals = null;
+let perceptronFireStart = -10;
+
+function perceptronResult() {
+  const net = perceptronState.inputs.reduce((sum, value, i) => sum + value * perceptronState.weights[i], perceptronState.bias);
+  let output = net;
+  if (perceptronState.activation === 'sigmoid') output = 1 / (1 + Math.exp(-net));
+  else if (perceptronState.activation === 'relu') output = Math.max(0, net);
+  else if (perceptronState.activation === 'step') output = net >= 0 ? 1 : 0;
+  return { net, output };
+}
+
+function signedNumber(value, digits = 2) {
+  const formatted = Math.abs(value).toFixed(digits);
+  return value < 0 ? '−' + formatted : '+' + formatted;
+}
+
+function setLabelPlaneText(mesh, text, color = '#baf7ff', fontSize = 34) {
+  if (!mesh?.material) return;
+  if (mesh.material.map) mesh.material.map.dispose();
+  mesh.material.map = makeCanvasLabel(text, color, fontSize);
+  mesh.material.needsUpdate = true;
+}
+
+function buildPerceptron() {
+  const inputs = [];
+  const weights = [];
+  const curves = [];
+  const connectionMaterials = [];
+  const inputMaterials = [];
+  const inputNodes = [];
+  const inputPulses = [];
+  const weightLabels = [];
+  const weightMarkers = [];
+  const inputY = [1.22, 0.42, -0.42, -1.22];
+  const positive = 0x57e6f4;
+  const negative = 0xf3a5ba;
+
+  for (let i = 0; i < 4; i++) {
+    const start = new THREE.Vector3(-2.62, inputY[i], 0.04);
+    const inputMat = new THREE.MeshPhysicalMaterial({
+      color: 0x173b4c, metalness: 0.42, roughness: 0.2, clearcoat: 1,
+      emissive: 0x0b7189, emissiveIntensity: 0.58
+    });
+    const node = new THREE.Mesh(new THREE.SphereGeometry(0.16, 40, 32), inputMat);
+    node.position.copy(start);
+    node.castShadow = true;
+    perceptronGroup.add(node);
+    inputNodes.push(node);
+    inputMaterials.push(inputMat);
+
+    const halo = makeGlow(positive, 0.12);
+    halo.scale.setScalar(0.29);
+    halo.position.copy(start);
+    perceptronGroup.add(halo);
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.225, 0.006, 7, 64),
+      new THREE.MeshBasicMaterial({ color: positive, transparent: true, opacity: 0.42 })
+    );
+    ring.position.copy(start);
+    ring.rotation.y = Math.PI / 2.6;
+    perceptronGroup.add(ring);
+
+    const inputLabel = makeLabelPlane('X' + (i + 1), '#c9f8ff', 0.35, 0.16, 42);
+    inputLabel.position.set(-2.98, inputY[i] + 0.24, 0.02);
+    perceptronGroup.add(inputLabel);
+
+    const color = perceptronState.weights[i] >= 0 ? positive : negative;
+    const curve = new THREE.CatmullRomCurve3([
+      start.clone().add(new THREE.Vector3(0.12, 0, 0)),
+      new THREE.Vector3(-2.0, inputY[i] * 0.88, 0.1),
+      new THREE.Vector3(-1.36, inputY[i] * 0.3, 0.18),
+      new THREE.Vector3(-0.66, 0.02, 0.16)
+    ]);
+    const connectionMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5 });
+    addTube(perceptronGroup, curve, 0.014, connectionMat, 64, 8);
+    curves.push(curve);
+    connectionMaterials.push(connectionMat);
+
+    const weightMarker = new THREE.Mesh(
+      new THREE.SphereGeometry(0.052, 20, 16),
+      new THREE.MeshPhysicalMaterial({ color, metalness: 0.25, roughness: 0.18, emissive: color, emissiveIntensity: 0.9 })
+    );
+    weightMarker.position.copy(curve.getPointAt(0.58));
+    perceptronGroup.add(weightMarker);
+    weightMarkers.push(weightMarker);
+
+    const weightLabel = makeLabelPlane('W' + (i + 1) + ' ' + signedNumber(perceptronState.weights[i]), perceptronState.weights[i] >= 0 ? '#aef8ff' : '#ffc4d2', 0.72, 0.16, 30);
+    weightLabel.position.copy(curve.getPointAt(0.57));
+    weightLabel.position.y += i < 2 ? -0.2 : 0.2;
+    weightLabel.position.z += 0.08;
+    perceptronGroup.add(weightLabel);
+    weightLabels.push(weightLabel);
+
+    const pulse = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045, 16, 12),
+      new THREE.MeshBasicMaterial({ color: positive, transparent: true, opacity: 0.95 })
+    );
+    perceptronGroup.add(pulse);
+    inputPulses.push(pulse);
+    inputs.push({ node, halo, ring });
+    weights.push({ marker: weightMarker, label: weightLabel });
+  }
+
+  const somaGlow = makeGlow(0x12c6e5, 0.18);
+  somaGlow.scale.set(1.05, 0.96, 0.92);
+  perceptronGroup.add(somaGlow);
+
+  const somaMat = new THREE.MeshPhysicalMaterial({
+    color: 0x1a6477, metalness: 0.46, roughness: 0.16, transmission: 0.18,
+    thickness: 0.9, clearcoat: 1, clearcoatRoughness: 0.12,
+    emissive: 0x08627a, emissiveIntensity: 0.65, transparent: true, opacity: 0.95
+  });
+  const soma = new THREE.Mesh(new THREE.SphereGeometry(0.72, 64, 48), somaMat);
+  soma.scale.set(1.04, 0.9, 0.9);
+  soma.castShadow = true;
+  perceptronGroup.add(soma);
+
+  const innerCoreMat = new THREE.MeshStandardMaterial({ color: 0x8ff7ff, metalness: 0.28, roughness: 0.18, emissive: 0x2bd9ee, emissiveIntensity: 1.3 });
+  const innerCore = new THREE.Mesh(new THREE.IcosahedronGeometry(0.37, 3), innerCoreMat);
+  perceptronGroup.add(innerCore);
+
+  const somaWire = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.78, 2),
+    new THREE.MeshBasicMaterial({ color: 0xb5f9ff, wireframe: true, transparent: true, opacity: 0.23 })
+  );
+  somaWire.scale.set(1.04, 0.9, 0.9);
+  perceptronGroup.add(somaWire);
+
+  const somaRings = [];
+  for (let i = 0; i < 3; i++) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.92 + i * 0.14, 0.008 - i * 0.001, 7, 112),
+      new THREE.MeshBasicMaterial({ color: i === 1 ? 0xf0afbd : 0x69e8f4, transparent: true, opacity: 0.42 - i * 0.07 })
+    );
+    ring.rotation.set(0.65 + i * 0.35, i * 0.74, 0.25 + i * 0.28);
+    perceptronGroup.add(ring);
+    somaRings.push(ring);
+  }
+
+  const somaLabel = makeLabelPlane('Σ  +  B', '#e3fcff', 0.92, 0.2, 46);
+  somaLabel.position.set(0, 1.12, 0.12);
+  perceptronGroup.add(somaLabel);
+
+  const activationCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.73, 0.02, 0.04),
+    new THREE.Vector3(1.06, 0.02, 0.08),
+    new THREE.Vector3(1.36, 0.02, 0.1),
+    new THREE.Vector3(1.65, 0.02, 0.1)
+  ]);
+  const activationMat = new THREE.MeshBasicMaterial({ color: 0x74eaf3, transparent: true, opacity: 0.58 });
+  addTube(perceptronGroup, activationCurve, 0.022, activationMat, 48, 8);
+
+  const activationGate = new THREE.Mesh(
+    new THREE.TorusGeometry(0.31, 0.018, 10, 64),
+    new THREE.MeshPhysicalMaterial({ color: 0x78eaf4, metalness: 0.5, roughness: 0.17, emissive: 0x087d91, emissiveIntensity: 0.85 })
+  );
+  activationGate.position.set(1.15, 0.02, 0.09);
+  activationGate.rotation.y = Math.PI / 2;
+  perceptronGroup.add(activationGate);
+  const activationLabel = makeLabelPlane('φ (z)', '#c3faff', 0.58, 0.16, 38);
+  activationLabel.position.set(1.18, 0.52, 0.08);
+  perceptronGroup.add(activationLabel);
+
+  const outputCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(1.52, 0.02, 0.08),
+    new THREE.Vector3(1.86, 0.02, 0.12),
+    new THREE.Vector3(2.2, 0.02, 0.12),
+    new THREE.Vector3(2.5, 0.02, 0.12)
+  ]);
+  addTube(perceptronGroup, outputCurve, 0.018, new THREE.MeshBasicMaterial({ color: 0x8cf3fa, transparent: true, opacity: 0.48 }), 48, 8);
+
+  const outputMat = new THREE.MeshPhysicalMaterial({
+    color: 0x2c8493, metalness: 0.34, roughness: 0.17, clearcoat: 1,
+    emissive: 0x0b8da0, emissiveIntensity: 0.8
+  });
+  const outputNode = new THREE.Mesh(new THREE.SphereGeometry(0.21, 40, 32), outputMat);
+  outputNode.position.set(2.56, 0.02, 0.12);
+  perceptronGroup.add(outputNode);
+  const outputHalo = makeGlow(0x53e5f1, 0.16);
+  outputHalo.scale.setScalar(0.42);
+  outputHalo.position.copy(outputNode.position);
+  perceptronGroup.add(outputHalo);
+  const outputRing = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.008, 8, 64), new THREE.MeshBasicMaterial({ color: 0x8ff5fc, transparent: true, opacity: 0.55 }));
+  outputRing.position.copy(outputNode.position);
+  outputRing.rotation.x = Math.PI / 2.5;
+  perceptronGroup.add(outputRing);
+  const outputLabel = makeLabelPlane('OUTPUT', '#c5fbff', 0.78, 0.17, 38);
+  outputLabel.position.set(2.55, -0.48, 0.12);
+  perceptronGroup.add(outputLabel);
+
+  const outputPulse = new THREE.Mesh(new THREE.SphereGeometry(0.065, 20, 16), new THREE.MeshBasicMaterial({ color: 0xc3fbff, transparent: true, opacity: 0.95 }));
+  perceptronGroup.add(outputPulse);
+
+  const stageRing = new THREE.Mesh(new THREE.TorusGeometry(3.0, 0.0035, 5, 160), new THREE.MeshBasicMaterial({ color: 0x7ecbd8, transparent: true, opacity: 0.15 }));
+  stageRing.position.set(-0.05, -0.02, -0.48);
+  stageRing.scale.y = 0.52;
+  perceptronGroup.add(stageRing);
+
+  perceptronVisuals = {
+    inputs, curves, connectionMaterials, inputMaterials, inputNodes, inputPulses,
+    weightLabels, weightMarkers, soma, somaMat, innerCore, somaWire, somaRings,
+    activationGate, activationMat, outputNode, outputMat, outputHalo, outputRing,
+    outputCurve, outputPulse, stageRing
+  };
+  updatePerceptronVisuals();
+
+  animated.push((t) => {
+    soma.rotation.y = t * 0.085;
+    innerCore.rotation.set(t * 0.19, t * 0.24, t * 0.11);
+    somaWire.rotation.y = -t * 0.065;
+    somaRings.forEach((ring, i) => {
+      ring.rotation.z += 0.0018 * (i % 2 ? -1 : 1);
+      ring.rotation.x += 0.0007 * (i + 1);
+    });
+    inputs.forEach((item, i) => {
+      const strength = Math.abs(perceptronState.inputs[i]);
+      item.node.scale.setScalar(0.9 + strength * 0.12 + Math.sin(t * 2.6 + i) * 0.018);
+      item.ring.rotation.z = t * (i % 2 ? -0.28 : 0.28) + i * 0.5;
+    });
+    inputPulses.forEach((pulse, i) => {
+      pulse.position.copy(curves[i].getPointAt((t * 0.11 + i * 0.21) % 1));
+      pulse.scale.setScalar(0.72 + Math.abs(perceptronState.inputs[i]) * 0.35);
+    });
+    const firing = t - perceptronFireStart < 1.35;
+    const outputPhase = firing ? Math.min(1, (t - perceptronFireStart) / 1.1) : (t * 0.075) % 1;
+    outputPulse.position.copy(outputCurve.getPointAt(outputPhase));
+    outputPulse.scale.setScalar(firing ? 1.25 : 0.78);
+    outputHalo.scale.setScalar(0.4 + (Math.sin(t * 2.4) + 1) * 0.025);
+    outputRing.rotation.z = t * 0.32;
+    stageRing.rotation.z = Math.sin(t * 0.08) * 0.05;
+  });
+}
+
+function updatePerceptronVisuals() {
+  const result = perceptronResult();
+  if (perceptronVisuals) {
+    perceptronVisuals.connectionMaterials.forEach((mat, i) => {
+      const weight = perceptronState.weights[i];
+      const strength = Math.min(1, Math.abs(perceptronState.inputs[i] * weight) / 1.6);
+      mat.color.setHex(weight >= 0 ? 0x57e6f4 : 0xf3a5ba);
+      mat.opacity = 0.16 + strength * 0.62;
+      perceptronVisuals.inputMaterials[i].emissiveIntensity = 0.18 + Math.abs(perceptronState.inputs[i]) * 0.8;
+      perceptronVisuals.weightMarkers[i].material.color.setHex(weight >= 0 ? 0x75edf6 : 0xf3a5ba);
+      perceptronVisuals.weightMarkers[i].material.emissive.setHex(weight >= 0 ? 0x1b9baa : 0x93465b);
+      setLabelPlaneText(perceptronVisuals.weightLabels[i], 'W' + (i + 1) + ' ' + signedNumber(weight), weight >= 0 ? '#aef8ff' : '#ffc4d2', 30);
+    });
+    const signalStrength = Math.max(0, Math.min(1, Math.abs(result.output) / 2.5));
+    perceptronVisuals.somaMat.emissiveIntensity = 0.42 + Math.min(1, Math.abs(result.net) / 2.4) * 0.7;
+    perceptronVisuals.innerCore.scale.setScalar(0.85 + Math.min(0.32, Math.abs(result.net) * 0.055));
+    perceptronVisuals.activationMat.opacity = 0.18 + Math.min(0.7, Math.abs(result.net) / 2.5);
+    perceptronVisuals.outputMat.emissiveIntensity = 0.25 + signalStrength * 1.25;
+    perceptronVisuals.outputNode.scale.setScalar(0.88 + signalStrength * 0.26);
+  }
+  const inputLabels = perceptronState.inputs.map((v, i) => 'x' + (i + 1) + '=' + signedNumber(v)).join('  ·  ');
+  const weightLabels = perceptronState.weights.map((v, i) => 'w' + (i + 1) + '=' + signedNumber(v)).join('  ·  ');
+  const formulaParts = perceptronState.inputs.map((value, i) => {
+    const weight = perceptronState.weights[i];
+    return (i ? (value * weight < 0 ? ' − ' : ' + ') : '') + Math.abs(value).toFixed(2) + '×' + Math.abs(weight).toFixed(2);
+  });
+  const positiveTerms = perceptronState.inputs.reduce((sum, value, i) => sum + value * perceptronState.weights[i], 0);
+  const formula = formulaParts.join('') + (perceptronState.bias < 0 ? ' − ' : ' + ') + Math.abs(perceptronState.bias).toFixed(2);
+  const panel = document.getElementById('perceptronPanel');
+  if (panel) {
+    perceptronState.inputs.forEach((value, i) => {
+      const slider = document.getElementById('pInput' + i);
+      const output = document.getElementById('pInputValue' + i);
+      if (slider) slider.value = String(value);
+      if (output) output.textContent = signedNumber(value);
+      const weightSlider = document.getElementById('pWeight' + i);
+      const weightOutput = document.getElementById('pWeightValue' + i);
+      if (weightSlider) weightSlider.value = String(perceptronState.weights[i]);
+      if (weightOutput) weightOutput.textContent = signedNumber(perceptronState.weights[i]);
+    });
+    const bias = document.getElementById('pBias');
+    const biasValue = document.getElementById('pBiasValue');
+    if (bias) bias.value = String(perceptronState.bias);
+    if (biasValue) biasValue.textContent = signedNumber(perceptronState.bias);
+    const activation = document.getElementById('pActivation');
+    if (activation) activation.value = perceptronState.activation;
+    const net = document.getElementById('pNet');
+    const output = document.getElementById('pOutput');
+    const formulaOutput = document.getElementById('pFormula');
+    if (net) net.textContent = signedNumber(result.net, 3);
+    if (output) output.textContent = result.output.toFixed(3);
+    if (formulaOutput) formulaOutput.textContent = formula;
+  }
+  if (currentExperience === 'ai' && currentTab === 'perceptron') {
+    const note = document.getElementById('fieldNote');
+    if (note) note.textContent = 'Σ(xᵢ × wᵢ) + b = ' + signedNumber(result.net, 3) + '  →  ' + perceptronState.activation.toUpperCase() + '  →  ' + result.output.toFixed(3) + '. ' + inputLabels + '. ' + weightLabels + '.';
+  }
+}
 
 function buildArchitecture() {
   const coreMat = new THREE.MeshPhysicalMaterial({ color: 0x4ecfe3, metalness: 0.55, roughness: 0.18, transmission: 0.28, thickness: 0.55, emissive: 0x064c68, emissiveIntensity: 0.65, transparent: true, opacity: 0.92, clearcoat: 1 });
@@ -1370,6 +1672,7 @@ function buildGeneration() {
   animated.push((t) => { core.rotation.y = t * 0.13; core.rotation.x = t * 0.08; });
 }
 
+buildPerceptron();
 buildArchitecture();
 buildAttention();
 buildGeneration();
@@ -1398,26 +1701,33 @@ const humanContent = {
   }
 };
 const aiContent = {
-  architecture: {
+  perceptron: {
     kicker: 'ARTIFICIAL INTELLIGENCE / 001',
+    title: 'One artificial <em>neuron.</em>',
+    description: 'Follow four input signals as the perceptron weighs, combines and activates them to produce a single output.',
+    note: 'A perceptron computes z = Σ(xᵢ × wᵢ) + b, then passes the result through an activation function.',
+    number: '001'
+  },
+  architecture: {
+    kicker: 'ARTIFICIAL INTELLIGENCE / 002',
     title: 'Inside the <em>machine.</em>',
     description: 'A modern AI model transforms inputs through layers of learned numerical representations.',
     note: 'Neural networks adjust weights during training so patterns in data can shape future predictions.',
-    number: '001'
+    number: '002'
   },
   attention: {
-    kicker: 'ARTIFICIAL INTELLIGENCE / 002',
+    kicker: 'ARTIFICIAL INTELLIGENCE / 003',
     title: 'Where tokens <em>connect.</em>',
     description: 'Self-attention lets each token score the relevance of every other token, then blends their value vectors into a context-aware representation.',
     note: 'Select a token to change the query. Stronger and brighter links indicate greater attention weight; the weighted values form the context output.',
-    number: '002'
+    number: '003'
   },
   generation: {
-    kicker: 'ARTIFICIAL INTELLIGENCE / 003',
+    kicker: 'ARTIFICIAL INTELLIGENCE / 004',
     title: 'From signal to <em>creation.</em>',
     description: 'Generative models learn patterns in data and use them to produce new sequences, images, audio and more.',
     note: 'Autoregressive language models generate text one token at a time, conditioned on the context before it.',
-    number: '003'
+    number: '004'
   }
 };
 
@@ -1432,10 +1742,27 @@ function setDetailTab(kind, tab) {
     regionsGroup.visible = tab === 'regions';
     if (tab === 'regions') attachRegionBrain();
   } else {
+    perceptronGroup.visible = tab === 'perceptron';
     architectureGroup.visible = tab === 'architecture';
     attentionGroup.visible = tab === 'attention';
     generationGroup.visible = tab === 'generation';
+    const panel = document.getElementById('perceptronPanel');
+    if (panel) panel.classList.toggle('is-hidden', tab !== 'perceptron');
+    if (tab === 'perceptron') {
+      const mobile = window.innerWidth < 600;
+      perceptronGroup.scale.setScalar(mobile ? 0.52 : 1);
+      perceptronGroup.position.set(mobile ? 0 : -0.55, mobile ? 1.38 : 0, 0);
+      camera.position.set(0, mobile ? 0.2 : 0.18, mobile ? 8.7 : 6.6);
+      controls.target.set(0, mobile ? 0.9 : 0, 0);
+      updatePerceptronVisuals();
+    } else {
+      perceptronGroup.scale.setScalar(1);
+      perceptronGroup.position.set(0, 0, 0);
+      camera.position.set(0, 0.18, 6.6);
+      controls.target.set(0, 0, 0);
+    }
     attentionGroup.scale.setScalar(window.innerWidth < 600 ? 0.48 : 1);
+    controls.update();
   }
   const content = (isHuman ? humanContent : aiContent)[tab];
   document.getElementById('detailKicker').textContent = content.kicker;
@@ -1448,11 +1775,14 @@ function setDetailTab(kind, tab) {
     ? '<span><i class="legend-dot legend-dot--warm"></i> BIOLOGICAL SIGNAL</span><span><i class="legend-dot legend-dot--cool"></i> NEURAL ACTIVITY</span>'
     : (tab === 'attention'
       ? '<span><i class="legend-dot legend-dot--cool"></i> ATTENTION WEIGHTS</span><span><i class="legend-dot legend-dot--warm"></i> MULTI-HEAD FLOW</span>'
-      : '<span><i class="legend-dot legend-dot--cool"></i> DATA FLOW</span><span><i class="legend-dot legend-dot--warm"></i> MODEL WEIGHTS</span>');
+      : (tab === 'perceptron'
+        ? '<span><i class="legend-dot legend-dot--cool"></i> INPUT SIGNALS</span><span><i class="legend-dot legend-dot--warm"></i> WEIGHTED OUTPUT</span>'
+        : '<span><i class="legend-dot legend-dot--cool"></i> DATA FLOW</span><span><i class="legend-dot legend-dot--warm"></i> MODEL WEIGHTS</span>'));
   const credit = document.getElementById('detailCredit');
   if (credit) {
     if (isHuman && tab === 'neuron') credit.innerHTML = 'MORPHOLOGY: <a href="https://neuromorpho.org/neuron_info.jsp?neuron_name=Fig-7" target="_blank" rel="noreferrer">NeuroMorpho.Org · NMO_10170 · CC BY 4.0</a> · Ranjan &amp; Mallick (2010)';
     else if (isHuman && tab === 'synapse') credit.innerHTML = '3D MODEL: <a href="https://www.innerscene.com/tools/library/3d-parts/enlarged-synapse-model-49ebf432" target="_blank" rel="noreferrer">Enlarged synapse model · CC0</a>';
+    else if (!isHuman && tab === 'perceptron') credit.textContent = 'SINGLE ARTIFICIAL NEURON · LIVE INPUTS, WEIGHTS & ACTIVATION';
     else if (!isHuman && tab === 'attention') credit.textContent = 'INTERACTIVE TRANSFORMER SELF-ATTENTION EXPLORER · SELECT A TOKEN';
     else credit.textContent = '';
   }
@@ -1462,6 +1792,7 @@ function setDetailTab(kind, tab) {
       ? 'Select any token in the 3D sentence to change the query. The attention weights, links and context representation update together.'
       : 'Select a token to explore its attention weights.';
   }
+  if (!isHuman && tab === 'perceptron') updatePerceptronVisuals();
   const tabRoot = document.getElementById(isHuman ? 'humanTabs' : 'aiTabs');
   tabRoot.querySelectorAll('.detail-tab').forEach((button) => button.classList.toggle('is-active', button.dataset.tab === tab));
 }
@@ -1509,7 +1840,7 @@ function enterExperience(kind) {
       mainStage.visible = false;
       detailStage.visible = true;
       if (isHuman) setDetailTab('human', 'neuron');
-      else setDetailTab('ai', 'architecture');
+      else setDetailTab('ai', 'perceptron');
       camera.position.set(0, 0.18, 6.6);
       controls.target.set(0, 0, 0);
       controls.enabled = false;
@@ -1566,6 +1897,44 @@ document.getElementById('aiTabs').addEventListener('click', (event) => {
   if (!button || !currentExperience) return;
   setDetailTab('ai', button.dataset.tab);
 });
+
+function syncPerceptronControls() {
+  document.getElementById('perceptronPanel').querySelectorAll('input[type="range"]').forEach((input) => {
+    const index = Number(input.dataset.index);
+    if (input.dataset.kind === 'input') perceptronState.inputs[index] = Number(input.value);
+    else if (input.dataset.kind === 'weight') perceptronState.weights[index] = Number(input.value);
+    else if (input.dataset.kind === 'bias') perceptronState.bias = Number(input.value);
+  });
+  const activation = document.getElementById('pActivation');
+  if (activation) perceptronState.activation = activation.value;
+  updatePerceptronVisuals();
+}
+
+document.querySelectorAll('#perceptronPanel input[type="range"]').forEach((input) => {
+  const id = input.id;
+  const indexMatch = id.match(/(Input|Weight)(\\d+)/);
+  if (indexMatch) {
+    input.dataset.kind = indexMatch[1].toLowerCase() === 'input' ? 'input' : 'weight';
+    input.dataset.index = indexMatch[2];
+  } else if (id === 'pBias') {
+    input.dataset.kind = 'bias';
+  }
+  input.addEventListener('input', syncPerceptronControls);
+});
+document.getElementById('pActivation').addEventListener('change', syncPerceptronControls);
+document.getElementById('perceptronReset').addEventListener('click', () => {
+  perceptronState.inputs = [0.75, 0.55, 0.90, 0.40];
+  perceptronState.weights = [0.80, -0.50, 1.10, 0.60];
+  perceptronState.bias = -0.20;
+  perceptronState.activation = 'sigmoid';
+  updatePerceptronVisuals();
+  showToast('PERCEPTRON PARAMETERS RESET');
+});
+document.getElementById('perceptronFire').addEventListener('click', () => {
+  perceptronFireStart = clock.elapsedTime;
+  showToast('SIGNAL PROPAGATING THROUGH THE NEURON');
+});
+
 let pendingPick = null;
 
 function getIntersections(event) {
@@ -1644,6 +2013,12 @@ function resize() {
   }
   if (currentExperience === 'ai' && currentTab === 'attention') {
     attentionGroup.scale.setScalar(mobile ? 0.48 : 1);
+  }
+  if (currentExperience === 'ai' && currentTab === 'perceptron') {
+    perceptronGroup.scale.setScalar(mobile ? 0.52 : 1);
+    perceptronGroup.position.set(mobile ? 0 : -0.55, mobile ? 1.38 : 0, 0);
+    camera.position.z = mobile ? 8.7 : 6.6;
+    controls.target.set(0, mobile ? 0.9 : 0, 0);
   }
   if (currentExperience === 'human' && currentTab === 'neuron') {
     neuronGroup.scale.setScalar(mobile ? 0.53 : 1);
