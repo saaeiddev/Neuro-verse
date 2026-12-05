@@ -1912,10 +1912,12 @@ function syncPerceptronControls() {
 
 document.querySelectorAll('#perceptronPanel input[type="range"]').forEach((input) => {
   const id = input.id;
-  const indexMatch = id.match(/(Input|Weight)(\\d+)/);
-  if (indexMatch) {
-    input.dataset.kind = indexMatch[1].toLowerCase() === 'input' ? 'input' : 'weight';
-    input.dataset.index = indexMatch[2];
+  if (id.startsWith('pInput')) {
+    input.dataset.kind = 'input';
+    input.dataset.index = id.slice('pInput'.length);
+  } else if (id.startsWith('pWeight')) {
+    input.dataset.kind = 'weight';
+    input.dataset.index = id.slice('pWeight'.length);
   } else if (id === 'pBias') {
     input.dataset.kind = 'bias';
   }
