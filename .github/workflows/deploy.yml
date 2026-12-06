@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -27,8 +27,21 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Build local cortical neuron GLB
+        run: node scripts/build-neuron-model.mjs
+      - name: Commit generated neuron model to the repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/fig7-cortical-neuron.glb
+          if ! git diff --cached --quiet; then
+            git commit -m "Add local cortical neuron GLB [skip ci]"
+            git push origin HEAD:main
+          fi
       - name: Validate JavaScript syntax
-        run: node --check src/main.js
+        run: |
+          node --check src/main.js
+          node --check scripts/build-neuron-model.mjs
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
