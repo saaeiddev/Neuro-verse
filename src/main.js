@@ -1093,22 +1093,125 @@ function buildSynapse() {
   synapseGroup.add(cleftAxis);
 }
 
+const BRAIN_REGION_INFO = [
+  { key: 'frontal', label: 'FRONTAL LOBE', color: 0xe5a080, point: [-0.42, 0.12, 0.78], labelPoint: [-0.88, 0.42, 1.18] },
+  { key: 'parietal', label: 'PARIETAL LOBE', color: 0xb88bb0, point: [-0.42, 0.78, -0.06], labelPoint: [-0.72, 1.08, -0.02] },
+  { key: 'temporal', label: 'TEMPORAL LOBE', color: 0x83a6c8, point: [0.83, -0.12, 0.06], labelPoint: [1.32, -0.04, 0.18] },
+  { key: 'occipital', label: 'OCCIPITAL LOBE', color: 0x78b9b5, point: [0.28, 0.14, -0.78], labelPoint: [0.76, 0.47, -1.12] },
+  { key: 'cerebellum', label: 'CEREBELLUM', color: 0xd3a16f, point: [0.42, -0.55, -0.62], labelPoint: [1.02, -0.78, -0.88] },
+  { key: 'brainstem', label: 'BRAINSTEM', color: 0xc3b58a, point: [-0.08, -0.78, -0.16], labelPoint: [-0.74, -1.08, -0.22] }
+];
+
+function classifyBrainRegion(x, y, z) {
+  // Coordinates are normalized to the actual imported brain mesh bounds.
+  if (y < -0.43 && Math.abs(x) < 0.23 && z > -0.42) return 5; // brainstem
+  if (y < -0.22 && z < -0.12) return 4; // cerebellum
+  if (z > 0.22) return 0; // frontal
+  if (z < -0.34) return 3; // occipital
+  if (y > 0.19) return 1; // parietal
+  if (Math.abs(x) > 0.36) return 2; // temporal
+  return y >= 0 ? 1 : 2;
+}
+
+function applyBrainRegionColors(root) {
+  root.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(root);
+  const size = bounds.getSize(new THREE.Vector3());
+  const center = bounds.getCenter(new THREE.Vector3());
+  const half = size.clone().multiplyScalar(0.5);
+  const safe = (value) => Math.max(value, 0.0001);
+  const palette = BRAIN_REGION_INFO.map((region) => new THREE.Color(region.color));
+  const vertex = new THREE.Vector3();
+
+  root.traverse((child) => {
+    if (!child.isMesh || !child.geometry?.getAttribute('position')) return;
+    const geometry = child.geometry.clone();
+    const position = geometry.getAttribute('position');
+    const colors = new Float32Array(position.count * 3);
+
+    for (let i = 0; i < position.count; i++) {
+      vertex.fromBufferAttribute(position, i).applyMatrix4(child.matrixWorld);
+      const x = (vertex.x - center.x) / safe(half.x);
+      const y = (vertex.y - center.y) / safe(half.y);
+      const z = (vertex.z - center.z) / safe(half.z);
+      const index = classifyBrainRegion(x, y, z);
+      const tint = palette[index];
+      const surfaceShade = 0.93 + 0.07 * Math.max(0, Math.min(1, (y + 1) * 0.5));
+      colors[i * 3] = tint.r * surfaceShade;
+      colors[i * 3 + 1] = tint.g * surfaceShade;
+      colors[i * 3 + 2] = tint.b * surfaceShade;
+    }
+
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    child.geometry.dispose();
+    child.geometry = geometry;
+
+    const originalMaterial = child.material;
+    const materials = (Array.isArray(originalMaterial) ? originalMaterial : [originalMaterial]).map((source) => {
+      const material = source.clone();
+      material.vertexColors = true;
+      if (material.color) material.color.set(0xffffff);
+      if ('roughness' in material) material.roughness = Math.max(material.roughness, 0.58);
+      if ('metalness' in material) material.metalness = Math.min(material.metalness, 0.025);
+      material.needsUpdate = true;
+      return material;
+    });
+    child.material = Array.isArray(originalMaterial) ? materials : materials[0];
+    child.castShadow = true;
+    child.receiveShadow = true;
+  });
+
+  return bounds;
+}
+
+function addBrainRegionCallouts(root, bounds) {
+  const center = bounds.getCenter(new THREE.Vector3());
+  const half = bounds.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+
+  BRAIN_REGION_INFO.forEach((region) => {
+    const worldPoint = new THREE.Vector3(
+      center.x + region.point[0] * half.x,
+      center.y + region.point[1] * half.y,
+      center.z + region.point[2] * half.z
+    );
+    const worldLabel = new THREE.Vector3(
+      center.x + region.labelPoint[0] * half.x,
+      center.y + region.labelPoint[1] * half.y,
+      center.z + region.labelPoint[2] * half.z
+    );
+    const anchor = root.worldToLocal(worldPoint.clone());
+    const labelPosition = root.worldToLocal(worldLabel.clone());
+    const color = region.color;
+
+    const pin = new THREE.Mesh(
+      new THREE.SphereGeometry(0.028, 16, 12),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.96 })
+    );
+    pin.position.copy(anchor);
+    root.add(pin);
+
+    const leader = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([anchor, labelPosition]),
+      new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.72 })
+    );
+    root.add(leader);
+
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: makeCanvasLabel(region.label, '#eaf1f6', 43),
+      color,
+      transparent: true,
+      depthWrite: false,
+      depthTest: false
+    }));
+    label.position.copy(labelPosition);
+    label.scale.set(region.label.length > 12 ? 0.9 : 0.72, 0.22, 1);
+    root.add(label);
+  });
+}
+
 function buildRegions() {
-  const labelRing = new THREE.Mesh(new THREE.TorusGeometry(1.34, 0.008, 6, 120), new THREE.MeshBasicMaterial({ color: 0xe8a0a9, transparent: true, opacity: 0.38 }));
-  labelRing.rotation.x = Math.PI / 2.4;
-  regionsGroup.add(labelRing);
-  const center = new THREE.Mesh(new THREE.SphereGeometry(0.82, 48, 36), new THREE.MeshPhysicalMaterial({ color: 0xd88e9c, roughness: 0.36, metalness: 0.04, clearcoat: 0.65, transparent: true, opacity: 0.88 }));
-  center.scale.set(1.25, 0.86, 0.95);
-  regionsGroup.add(center);
-  const regionColors = [0xffc7ae, 0xd9849e, 0xb47caa, 0x84b9c9, 0xefb3a5];
-  for (let i = 0; i < 5; i++) {
-    const marker = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 16), new THREE.MeshBasicMaterial({ color: regionColors[i] }));
-    const a = i / 5 * Math.PI * 2;
-    marker.position.set(Math.cos(a) * 1.25, Math.sin(a * 1.7) * 0.75, Math.sin(a) * 0.72);
-    regionsGroup.add(marker);
-    const leader = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(marker.position.clone(), marker.position.clone().multiplyScalar(1.25)), 16, 0.006, 5, false), new THREE.MeshBasicMaterial({ color: regionColors[i], transparent: true, opacity: 0.55 }));
-    regionsGroup.add(leader);
-  }
+  // The detailed anatomical brain asset supplies the shape; no generic sphere is used.
+  regionsGroup.userData.ready = true;
 }
 
 buildNeuron();
@@ -1117,17 +1220,16 @@ buildRegions();
 synapseGroup.visible = false;
 regionsGroup.visible = false;
 
-// Reuse the downloaded anatomical brain for the region view when it is available.
+// Reuse the anatomical brain asset and tint its actual cortical surface by region.
 let regionBrainModel = null;
 function attachRegionBrain() {
   if (!brainAnchor.userData.model || regionBrainModel) return;
   regionBrainModel = brainAnchor.userData.model.clone(true);
-  centerAndScale(regionBrainModel, 2.35);
+  centerAndScale(regionBrainModel, 2.45);
   regionBrainModel.position.y = 0.03;
   regionsGroup.add(regionBrainModel);
-  const glow = makeGlow(0xe88e9e, 0.055);
-  glow.scale.set(1.3, 1.15, 1.05);
-  regionsGroup.add(glow);
+  const bounds = applyBrainRegionColors(regionBrainModel);
+  addBrainRegionCallouts(regionBrainModel, bounds);
 }
 
 const aiDetail = new THREE.Group();
@@ -1943,8 +2045,8 @@ const humanContent = {
   regions: {
     kicker: 'BIOLOGICAL INTELLIGENCE / 003',
     title: 'A map of <em>thought.</em>',
-    description: 'The brain is a coordinated system of regions, each contributing to perception, movement, memory and more.',
-    note: 'Brain functions emerge from connected networks; most complex tasks involve multiple regions working together.',
+    description: 'Explore the frontal, parietal, temporal and occipital lobes on a detailed anatomical brain, alongside the cerebellum and brainstem.',
+    note: 'Frontal: planning and movement · Parietal: touch and spatial awareness · Temporal: hearing and memory · Occipital: vision. The cerebellum coordinates movement; the brainstem supports vital functions.',
     number: '003'
   }
 };
@@ -2024,13 +2126,17 @@ function setDetailTab(kind, tab) {
   document.getElementById('fieldNote').textContent = content.note;
   document.getElementById('noteNumber').textContent = content.number;
   document.getElementById('detailIndex').textContent = isHuman ? '01' : '02';
-  document.getElementById('detailLegend').innerHTML = isHuman
-    ? '<span><i class="legend-dot legend-dot--warm"></i> BIOLOGICAL SIGNAL</span><span><i class="legend-dot legend-dot--cool"></i> NEURAL ACTIVITY</span>'
-    : (tab === 'attention'
-      ? '<span><i class="legend-dot legend-dot--cool"></i> ATTENTION WEIGHTS</span><span><i class="legend-dot legend-dot--warm"></i> MULTI-HEAD FLOW</span>'
-      : (tab === 'perceptron'
-        ? '<span><i class="legend-dot legend-dot--cool"></i> INPUT SIGNALS</span><span><i class="legend-dot legend-dot--warm"></i> WEIGHTED OUTPUT</span>'
-        : '<span><i class="legend-dot legend-dot--cool"></i> DATA FLOW</span><span><i class="legend-dot legend-dot--warm"></i> MODEL WEIGHTS</span>'));
+  const detailLegend = document.getElementById('detailLegend');
+  detailLegend.classList.toggle('is-regions', isHuman && tab === 'regions');
+  detailLegend.innerHTML = isHuman && tab === 'regions'
+    ? BRAIN_REGION_INFO.map((region) => '<span><i class="legend-dot" style="background:#' + region.color.toString(16).padStart(6, '0') + '"></i> ' + region.label.replace(' LOBE', '') + '</span>').join('')
+    : (isHuman
+      ? '<span><i class="legend-dot legend-dot--warm"></i> BIOLOGICAL SIGNAL</span><span><i class="legend-dot legend-dot--cool"></i> NEURAL ACTIVITY</span>'
+      : (tab === 'attention'
+        ? '<span><i class="legend-dot legend-dot--cool"></i> ATTENTION WEIGHTS</span><span><i class="legend-dot legend-dot--warm"></i> MULTI-HEAD FLOW</span>'
+        : (tab === 'perceptron'
+          ? '<span><i class="legend-dot legend-dot--cool"></i> INPUT SIGNALS</span><span><i class="legend-dot legend-dot--warm"></i> WEIGHTED OUTPUT</span>'
+          : '<span><i class="legend-dot legend-dot--cool"></i> DATA FLOW</span><span><i class="legend-dot legend-dot--warm"></i> MODEL WEIGHTS</span>')));
   const credit = document.getElementById('detailCredit');
   if (credit) {
     if (isHuman && tab === 'neuron') credit.innerHTML = 'MORPHOLOGY: <a href="https://neuromorpho.org/neuron_info.jsp?neuron_name=Fig-7" target="_blank" rel="noreferrer">NeuroMorpho.Org · NMO_10170 · CC BY 4.0</a> · Ranjan &amp; Mallick (2010)';
