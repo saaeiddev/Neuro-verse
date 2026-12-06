@@ -2466,6 +2466,9 @@ function resize() {
   if (currentExperience === 'human' && currentTab === 'neuron') {
     neuronGroup.scale.setScalar(mobile ? 0.53 : 1);
   }
+  if (currentExperience === 'human' && currentTab === 'synapse') {
+    synapseGroup.scale.setScalar(mobile ? 0.62 : 0.9);
+  }
   renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 }
