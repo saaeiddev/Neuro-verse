@@ -1690,72 +1690,269 @@ function updatePerceptronVisuals() {
 }
 
 function buildArchitecture() {
-  const coreMat = new THREE.MeshPhysicalMaterial({ color: 0x4ecfe3, metalness: 0.55, roughness: 0.18, transmission: 0.28, thickness: 0.55, emissive: 0x064c68, emissiveIntensity: 0.65, transparent: true, opacity: 0.92, clearcoat: 1 });
-  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.72, 3), coreMat);
-  architectureGroup.add(core);
-  const wire = new THREE.Mesh(new THREE.IcosahedronGeometry(0.79, 2), new THREE.MeshBasicMaterial({ color: 0x8bf2ff, wireframe: true, transparent: true, opacity: 0.42 }));
-  architectureGroup.add(wire);
-  const halo = makeGlow(0x1ec5eb, 0.12);
-  halo.scale.set(1.2, 1.2, 1.2);
-  architectureGroup.add(halo);
-
-  for (let r = 0; r < 4; r++) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.05 + r * 0.26, 0.006 + (r === 0 ? 0.002 : 0), 6, 128), new THREE.MeshBasicMaterial({ color: r % 2 ? 0x59dff1 : 0x4f90bb, transparent: true, opacity: 0.35 - r * 0.045 }));
-    ring.rotation.set(0.45 + r * 0.25, r * 0.3, r * 0.42);
-    architectureGroup.add(ring);
-    aiOrbitRings.push(ring);
-  }
-
-  const layers = [
-    { z: -1.55, count: 10, radius: 1.26 },
-    { z: -0.65, count: 9, radius: 1.08 },
-    { z: 0.55, count: 9, radius: 1.08 },
-    { z: 1.55, count: 10, radius: 1.26 }
-  ];
-  const nodeLayers = [];
-  layers.forEach((layer, layerIndex) => {
-    const nodes = [];
-    for (let i = 0; i < layer.count; i++) {
-      const a = i / layer.count * Math.PI * 2 + (layerIndex % 2) * 0.16;
-      const pos = new THREE.Vector3(Math.cos(a) * layer.radius, Math.sin(a) * layer.radius, layer.z);
-      const node = new THREE.Mesh(new THREE.SphereGeometry(0.055 + Math.random() * 0.018, 16, 12), new THREE.MeshStandardMaterial({ color: 0x72e7f2, metalness: 0.15, roughness: 0.2, emissive: 0x167b9b, emissiveIntensity: 0.65 }));
-      node.position.copy(pos);
-      architectureGroup.add(node);
-      nodes.push(pos);
-    }
-    nodeLayers.push(nodes);
+  const frameMat = new THREE.MeshPhysicalMaterial({
+    color: 0x102338, metalness: 0.72, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.18
   });
-  for (let l = 0; l < nodeLayers.length - 1; l++) {
-    const a = nodeLayers[l];
-    const b = nodeLayers[l + 1];
-    a.forEach((p, i) => {
-      [i % b.length, (i + 2) % b.length, (i + 5) % b.length].forEach((j) => {
-        const q = b[j];
-        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, q]), new THREE.LineBasicMaterial({ color: 0x4dcce4, transparent: true, opacity: 0.15 }));
-        architectureGroup.add(line);
-      });
+  const panelMat = new THREE.MeshPhysicalMaterial({
+    color: 0x173b53, metalness: 0.42, roughness: 0.2, clearcoat: 0.95,
+    emissive: 0x062b3e, emissiveIntensity: 0.34
+  });
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x23788c, metalness: 0.24, roughness: 0.16, transparent: true,
+    opacity: 0.38, clearcoat: 1, depthWrite: false
+  });
+  const cyanMat = new THREE.MeshPhysicalMaterial({
+    color: 0x75eaf3, metalness: 0.35, roughness: 0.19,
+    emissive: 0x14798a, emissiveIntensity: 0.7, clearcoat: 1
+  });
+  const violetMat = new THREE.MeshPhysicalMaterial({
+    color: 0xaaa0ff, metalness: 0.36, roughness: 0.2,
+    emissive: 0x403b91, emissiveIntensity: 0.48, clearcoat: 1
+  });
+  const amberMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf0bd83, metalness: 0.32, roughness: 0.23,
+    emissive: 0x74431d, emissiveIntensity: 0.35, clearcoat: 0.9
+  });
+  const lineMat = new THREE.MeshBasicMaterial({
+    color: 0x66dce9, transparent: true, opacity: 0.43,
+    blending: THREE.AdditiveBlending
+  });
+
+  function plate(parent, width, height, depth, material, x, y, z, label, labelColor = '#d7faff') {
+    const radius = Math.min(width, height) * 0.14;
+    const geometry = new THREE.ExtrudeGeometry(roundedPanelShape(width, height, radius), {
+      depth, bevelEnabled: true, bevelSegments: 3, steps: 1,
+      bevelSize: 0.016, bevelThickness: 0.018, curveSegments: 12
     });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    if (label) {
+      const tag = makeLabelPlane(label, labelColor, width * 0.78, Math.min(0.15, height * 0.28), 46);
+      tag.position.set(x, y, z + depth + 0.035);
+      parent.add(tag);
+    }
+    return mesh;
   }
 
-  const dataCurveA = new THREE.CatmullRomCurve3([new THREE.Vector3(-2.2, 0.2, -1.5), new THREE.Vector3(-1.2, 0.5, -0.7), new THREE.Vector3(0, 0, 0), new THREE.Vector3(1.2, -0.25, 0.7), new THREE.Vector3(2.2, 0.25, 1.4)]);
-  const dataCurveB = new THREE.CatmullRomCurve3([new THREE.Vector3(-2.1, -0.45, 1.3), new THREE.Vector3(-1.1, -0.35, 0.7), new THREE.Vector3(0, 0.25, 0), new THREE.Vector3(1.2, 0.35, -0.7), new THREE.Vector3(2.1, -0.3, -1.4)]);
-  [dataCurveA, dataCurveB].forEach((curve) => {
-    addTube(architectureGroup, curve.getPoints(70), 0.006, new THREE.MeshBasicMaterial({ color: 0x6ce8f4, transparent: true, opacity: 0.28 }), 70, 5);
-    for (let i = 0; i < 4; i++) {
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 12), new THREE.MeshBasicMaterial({ color: 0xc3fbff }));
-      architectureGroup.add(dot);
-      aiFlowDots.push({ mesh: dot, curve, offset: i / 4 });
+  function bead(parent, position, radius, material, segments = 16) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, segments, Math.max(10, segments - 2)), material);
+    mesh.position.copy(position);
+    mesh.castShadow = true;
+    parent.add(mesh);
+    return mesh;
+  }
+
+  function flow(points, offsetBase = 0) {
+    const curve = new THREE.CatmullRomCurve3(points);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 56, 0.009, 7, false), lineMat);
+    architectureGroup.add(tube);
+    for (let i = 0; i < 3; i++) {
+      const dot = bead(architectureGroup, curve.getPointAt(i / 3), 0.024, cyanMat, 12);
+      aiFlowDots.push({ mesh: dot, curve, offset: (i / 3 + offsetBase) % 1 });
     }
+  }
+
+  // A low-profile instrument deck anchors the model and gives it a composed,
+  // engineered silhouette rather than a floating cluster of primitive shapes.
+  const deck = plate(architectureGroup, 4.95, 1.88, 0.12, frameMat, 0, 0.02, -0.58, null);
+  const deckInset = plate(architectureGroup, 4.78, 1.72, 0.045, panelMat, 0, 0.02, -0.405, null);
+  deckInset.material = panelMat;
+  const deckRim = new THREE.Mesh(
+    new THREE.BoxGeometry(4.62, 0.012, 0.018),
+    new THREE.MeshBasicMaterial({ color: 0x4abed0, transparent: true, opacity: 0.62 })
+  );
+  deckRim.position.set(0, -0.79, -0.30);
+  architectureGroup.add(deckRim);
+
+  // Input embeddings: three individually machined token capsules and a learned
+  // vector column, each connected to the first transformer block.
+  const inputX = -2.14;
+  const inputSpecs = [
+    { label: 'THE', y: 0.43 },
+    { label: 'IDEA', y: 0.02 },
+    { label: 'GROWS', y: -0.39 }
+  ];
+  inputSpecs.forEach((spec, i) => {
+    plate(architectureGroup, 0.56, 0.30, 0.15, frameMat, inputX, spec.y, 0.02, spec.label, '#b7d8e8');
+    const inset = new THREE.Mesh(
+      new THREE.BoxGeometry(0.36, 0.012, 0.018),
+      new THREE.MeshBasicMaterial({ color: i === 1 ? 0xa69cff : 0x65d9e7, transparent: true, opacity: 0.7 })
+    );
+    inset.position.set(inputX, spec.y - 0.105, 0.205);
+    architectureGroup.add(inset);
   });
+  const embedBars = [];
+  for (let i = 0; i < 6; i++) {
+    const h = 0.2 + ((i * 7) % 5) * 0.075;
+    const bar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.027, 0.038, h, 12, 2, false),
+      i % 3 === 0 ? cyanMat : (i % 3 === 1 ? violetMat : amberMat)
+    );
+    bar.position.set(-1.60 + (i % 2) * 0.10, -0.12 + h * 0.5 + Math.floor(i / 2) * 0.015, 0.02);
+    bar.castShadow = true;
+    architectureGroup.add(bar);
+    embedBars.push(bar);
+  }
+  const embedLabel = makeLabelPlane('TOKEN EMBEDDINGS', '#8ddde8', 0.92, 0.14, 38);
+  embedLabel.position.set(-1.58, -0.65, 0.04);
+  architectureGroup.add(embedLabel);
+
+  // Three complete transformer blocks. Every block contains a four-head
+  // attention assembly, a feed-forward matrix, normalization rings and a
+  // visible residual path inside a bevelled metal-and-glass housing.
+  const blockXs = [-0.88, 0.12, 1.12];
+  const blockRotors = [];
+  blockXs.forEach((x, blockIndex) => {
+    plate(architectureGroup, 0.83, 1.52, 0.46, frameMat, x, 0.02, -0.30, null);
+    plate(architectureGroup, 0.70, 1.38, 0.085, panelMat, x, 0.02, 0.145, null);
+    plate(architectureGroup, 0.63, 0.58, 0.045, glassMat, x, 0.38, 0.245, null);
+    plate(architectureGroup, 0.63, 0.59, 0.045, glassMat, x, -0.34, 0.245, null);
+
+    const layerLabel = makeLabelPlane('LAYER 0' + (blockIndex + 1), '#d2f8fb', 0.58, 0.12, 36);
+    layerLabel.position.set(x, 0.70, 0.23);
+    architectureGroup.add(layerLabel);
+    const attnLabel = makeLabelPlane('MULTI-HEAD ATTENTION', '#9beaf2', 0.54, 0.095, 27);
+    attnLabel.position.set(x, 0.15, 0.30);
+    architectureGroup.add(attnLabel);
+    const mlpLabel = makeLabelPlane('FEED FORWARD', '#c4bfff', 0.50, 0.095, 28);
+    mlpLabel.position.set(x, -0.57, 0.30);
+    architectureGroup.add(mlpLabel);
+
+    const headColors = [cyanMat, violetMat, amberMat, cyanMat];
+    const headRings = [];
+    for (let h = 0; h < 4; h++) {
+      const hx = x + (h - 1.5) * 0.135;
+      const head = bead(architectureGroup, new THREE.Vector3(hx, 0.43, 0.335), 0.052, headColors[h], 18);
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.071, 0.005, 6, 32),
+        new THREE.MeshBasicMaterial({ color: h === 1 ? 0xa69cff : 0x71e6ef, transparent: true, opacity: 0.65 })
+      );
+      ring.position.copy(head.position);
+      architectureGroup.add(ring);
+      headRings.push(ring);
+    }
+    blockRotors.push(...headRings);
+
+    // Learned feature projections inside the feed-forward sublayer.
+    const neuronRows = [];
+    for (let row = 0; row < 3; row++) {
+      const rowNodes = [];
+      for (let col = 0; col < 4; col++) {
+        const nodeX = x + (col - 1.5) * 0.125;
+        const nodeY = -0.22 - row * 0.105;
+        const node = bead(
+          architectureGroup,
+          new THREE.Vector3(nodeX, nodeY, 0.34),
+          0.026 + (row === 1 ? 0.004 : 0),
+          row === 1 ? violetMat : cyanMat,
+          12
+        );
+        rowNodes.push(node.position.clone());
+      }
+      neuronRows.push(rowNodes);
+    }
+    for (let row = 0; row < neuronRows.length - 1; row++) {
+      neuronRows[row].forEach((p, index) => {
+        neuronRows[row + 1].forEach((q, nextIndex) => {
+          if ((index + nextIndex + blockIndex) % 2 === 0) {
+            const link = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.003, 0.003, p.distanceTo(q), 5, 1),
+              new THREE.MeshBasicMaterial({ color: 0x8c9feb, transparent: true, opacity: 0.35 })
+            );
+            link.position.copy(p).add(q).multiplyScalar(0.5);
+            link.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize());
+            architectureGroup.add(link);
+          }
+        });
+      });
+    }
+
+    // Residual connection loops around each block, visible in the foreground.
+    const residualCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x + 0.30, 0.57, 0.42),
+      new THREE.Vector3(x + 0.43, 0.44, 0.52),
+      new THREE.Vector3(x + 0.45, 0.02, 0.52),
+      new THREE.Vector3(x + 0.43, -0.43, 0.52),
+      new THREE.Vector3(x + 0.30, -0.52, 0.42)
+    ]);
+    architectureGroup.add(new THREE.Mesh(
+      new THREE.TubeGeometry(residualCurve, 36, 0.008, 7, false),
+      new THREE.MeshBasicMaterial({ color: 0xf0bd83, transparent: true, opacity: 0.62 })
+    ));
+    const rotor = new THREE.Mesh(
+      new THREE.TorusGeometry(0.46, 0.0045, 6, 96),
+      new THREE.MeshBasicMaterial({ color: 0x56dbe9, transparent: true, opacity: 0.38 })
+    );
+    rotor.position.set(x, 0.02, -0.34);
+    rotor.rotation.set(0.36, blockIndex * 0.28, 0.15);
+    architectureGroup.add(rotor);
+    aiOrbitRings.push(rotor);
+  });
+
+  // Dedicated residual/data buses connect the embedding stage, transformer
+  // blocks and the final probability projection.
+  flow([
+    new THREE.Vector3(-1.84, 0.02, 0.20),
+    new THREE.Vector3(-1.42, 0.02, 0.36),
+    new THREE.Vector3(-1.28, 0.02, 0.36)
+  ], 0.08);
+  for (let i = 0; i < blockXs.length - 1; i++) {
+    flow([
+      new THREE.Vector3(blockXs[i] + 0.43, 0.03, 0.26),
+      new THREE.Vector3(blockXs[i] + 0.63, 0.20, 0.34),
+      new THREE.Vector3(blockXs[i + 1] - 0.63, 0.20, 0.34),
+      new THREE.Vector3(blockXs[i + 1] - 0.43, 0.03, 0.26)
+    ], i * 0.17);
+  }
+  flow([
+    new THREE.Vector3(blockXs[2] + 0.44, 0.03, 0.24),
+    new THREE.Vector3(1.77, 0.03, 0.34),
+    new THREE.Vector3(1.94, 0.03, 0.34)
+  ], 0.33);
+
+  // Output projection: a refined probability histogram rather than a single
+  // floating orb. Heights represent candidate-token scores.
+  const outputValues = [0.18, 0.30, 0.55, 0.84, 0.43, 0.24, 0.36];
+  outputValues.forEach((value, i) => {
+    const h = 0.18 + value * 0.55;
+    const x = 2.12 + (i - 3) * 0.095;
+    const bar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.026, 0.035, h, 12, 2, false),
+      i === 3 ? amberMat : (i % 2 ? cyanMat : violetMat)
+    );
+    bar.position.set(x, -0.42 + h / 2, 0.17);
+    bar.castShadow = true;
+    architectureGroup.add(bar);
+  });
+  const outputTitle = makeLabelPlane('OUTPUT PROJECTION', '#f0d0a6', 1.02, 0.14, 34);
+  outputTitle.position.set(2.12, 0.72, 0.20);
+  architectureGroup.add(outputTitle);
+  const prediction = plate(architectureGroup, 0.54, 0.26, 0.12, frameMat, 2.12, 0.13, 0.07, 'NEXT', '#f6e1bf');
+  prediction.material = frameMat;
+
+  // Sparse edge lights, alignment pins and instrument-grade floor markers.
+  [-2.32, -1.63, -0.88, 0.12, 1.12, 2.12].forEach((x, i) => {
+    const pin = bead(architectureGroup, new THREE.Vector3(x, -0.79, -0.24), 0.026, i % 2 ? violetMat : cyanMat, 12);
+    pin.scale.set(1.35, 0.35, 1.0);
+  });
+  const title = makeLabelPlane('TRANSFORMER  /  LAYERED COMPUTATION', '#9bb8c9', 2.35, 0.14, 31);
+  title.position.set(0, 1.12, 0.0);
+  architectureGroup.add(title);
+
   animated.push((t) => {
-    core.rotation.y = t * 0.1;
-    wire.rotation.y = -t * 0.14;
-    wire.rotation.x = t * 0.07;
-    halo.scale.setScalar(1.18 + Math.sin(t * 1.5) * 0.04);
-    aiOrbitRings.forEach((r, i) => { r.rotation.z += 0.001 * (i % 2 ? -1 : 1); r.rotation.x += 0.0007; });
+    blockRotors.forEach((ring, i) => {
+      ring.rotation.z = t * (i % 2 ? -0.22 : 0.22);
+      ring.material.opacity = 0.48 + (Math.sin(t * 2.1 + i) + 1) * 0.12;
+    });
+    embedBars.forEach((bar, i) => {
+      bar.scale.y = 0.78 + (Math.sin(t * 1.7 + i * 0.8) + 1) * 0.13;
+    });
+    architectureGroup.rotation.y = Math.sin(t * 0.16) * 0.035;
   });
 }
-
 const attentionVocabulary = ['THE', 'CAT', 'SAT', 'ON', 'THE', 'MAT'];
 const attentionWeightRows = [
   [0.46, 0.11, 0.09, 0.12, 0.08, 0.10],
@@ -2142,30 +2339,294 @@ function selectAttentionQuery(index) {
   if (description) description.textContent = 'The query is now "' + token.toLowerCase() + '". Watch how the attention weights and connection strengths change across the sentence.';
 }
 function buildGeneration() {
-  const inputMat = new THREE.MeshStandardMaterial({ color: 0x5e95b7, metalness: 0.35, roughness: 0.3, emissive: 0x164258, emissiveIntensity: 0.4 });
-  const outputMat = new THREE.MeshStandardMaterial({ color: 0x76e5ec, metalness: 0.2, roughness: 0.24, emissive: 0x1b8c9f, emissiveIntensity: 0.65 });
-  const tokenPath = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-2.5, 0, 0),
-    new THREE.Vector3(-1.55, 0.3, 0.1),
-    new THREE.Vector3(-0.6, 0.1, 0),
-    new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(0.8, -0.15, 0),
-    new THREE.Vector3(1.65, 0.2, 0),
-    new THREE.Vector3(2.55, 0, 0)
-  ]);
-  addTube(generationGroup, tokenPath.getPoints(80), 0.012, new THREE.MeshBasicMaterial({ color: 0x55d7e8, transparent: true, opacity: 0.35 }), 80, 5);
-  for (let i = 0; i < 16; i++) {
-    const token = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.13), i < 6 ? inputMat : outputMat);
-    token.position.copy(tokenPath.getPointAt((i / 16) % 1));
-    token.rotation.set(Math.random(), Math.random(), Math.random());
-    generationGroup.add(token);
-    aiFlowCurves.push({ mesh: token, curve: tokenPath, offset: i / 16, speed: 0.035 + (i % 4) * 0.006 });
-  }
-  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 2), new THREE.MeshBasicMaterial({ color: 0x3cc7e0, wireframe: true, transparent: true, opacity: 0.45 }));
-  generationGroup.add(core);
-  animated.push((t) => { core.rotation.y = t * 0.13; core.rotation.x = t * 0.08; });
-}
+  const chassisMat = new THREE.MeshPhysicalMaterial({
+    color: 0x12263a, metalness: 0.74, roughness: 0.22,
+    clearcoat: 1, clearcoatRoughness: 0.16
+  });
+  const darkPanelMat = new THREE.MeshPhysicalMaterial({
+    color: 0x1b3950, metalness: 0.42, roughness: 0.2,
+    emissive: 0x082b40, emissiveIntensity: 0.42, clearcoat: 1
+  });
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x287a8a, metalness: 0.25, roughness: 0.16,
+    transparent: true, opacity: 0.3, clearcoat: 1, depthWrite: false
+  });
+  const cyanMat = new THREE.MeshPhysicalMaterial({
+    color: 0x75eaf3, metalness: 0.35, roughness: 0.2,
+    emissive: 0x147d8d, emissiveIntensity: 0.68, clearcoat: 1
+  });
+  const violetMat = new THREE.MeshPhysicalMaterial({
+    color: 0xa9a0ff, metalness: 0.34, roughness: 0.2,
+    emissive: 0x4a4299, emissiveIntensity: 0.5, clearcoat: 1
+  });
+  const amberMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf2bd80, metalness: 0.3, roughness: 0.22,
+    emissive: 0x77431b, emissiveIntensity: 0.42, clearcoat: 1
+  });
 
+  function panel(width, height, depth, material, x, y, z, label, color = '#d9faff') {
+    const geometry = new THREE.ExtrudeGeometry(
+      roundedPanelShape(width, height, Math.min(width, height) * 0.15),
+      { depth, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.018, bevelThickness: 0.018, curveSegments: 12 }
+    );
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    generationGroup.add(mesh);
+    if (label) {
+      const labelMesh = makeLabelPlane(label, color, width * 0.78, Math.min(height * 0.32, 0.15), 46);
+      labelMesh.position.set(x, y, z + depth + 0.035);
+      generationGroup.add(labelMesh);
+    }
+    return mesh;
+  }
+
+  function capsuleParticle(curve, offset, speed, index) {
+    const material = index % 3 === 0 ? cyanMat : (index % 3 === 1 ? violetMat : amberMat);
+    const particle = new THREE.Mesh(new THREE.DodecahedronGeometry(0.055, 1), material);
+    particle.castShadow = true;
+    generationGroup.add(particle);
+    aiFlowCurves.push({ mesh: particle, curve, offset, speed });
+  }
+
+  function stream(points, count, speed) {
+    const curve = new THREE.CatmullRomCurve3(points);
+    generationGroup.add(new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 90, 0.012, 7, false),
+      new THREE.MeshBasicMaterial({ color: 0x66dce9, transparent: true, opacity: 0.26 })
+    ));
+    for (let i = 0; i < count; i++) capsuleParticle(curve, i / count, speed + (i % 4) * 0.003, i);
+    return curve;
+  }
+
+  // Left: prompt tokens are real beveled plates, not cubes drifting through space.
+  const promptTokens = [
+    { word: 'A', y: 0.48 },
+    { word: 'NEW', y: 0.04 },
+    { word: 'IDEA', y: -0.40 }
+  ];
+  promptTokens.forEach((token, i) => {
+    panel(0.54, 0.30, 0.15, chassisMat, -2.27, token.y, 0.06, token.word, '#b9dbe8');
+    const accent = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.012, 0.014),
+      new THREE.MeshBasicMaterial({ color: i === 1 ? 0xa99fff : 0x70e2ed, transparent: true, opacity: 0.72 })
+    );
+    accent.position.set(-2.27, token.y - 0.105, 0.235);
+    generationGroup.add(accent);
+  });
+  const promptLabel = makeLabelPlane('PROMPT  /  CONTEXT', '#9bb8ca', 1.02, 0.14, 35);
+  promptLabel.position.set(-2.25, 0.90, 0.04);
+  generationGroup.add(promptLabel);
+
+  // Token embedding matrix: a compact set of learned feature dimensions with
+  // a clear depth profile and separate colour channels.
+  const embeddingGroup = new THREE.Group();
+  embeddingGroup.position.set(-1.48, 0.0, 0.02);
+  generationGroup.add(embeddingGroup);
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col < 3; col++) {
+      const height = 0.15 + ((row * 3 + col * 2) % 5) * 0.065;
+      const bar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.021, 0.028, height, 12, 2, false),
+        (row + col) % 3 === 0 ? cyanMat : ((row + col) % 3 === 1 ? violetMat : amberMat)
+      );
+      bar.position.set((col - 1) * 0.09, -0.34 + row * 0.17 + height * 0.35, (col - 1) * 0.045);
+      bar.castShadow = true;
+      embeddingGroup.add(bar);
+    }
+  }
+  const embeddingHalo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.40, 0.006, 7, 80),
+    new THREE.MeshBasicMaterial({ color: 0x69dce9, transparent: true, opacity: 0.48 })
+  );
+  embeddingHalo.rotation.x = Math.PI / 2.3;
+  embeddingGroup.add(embeddingHalo);
+  const embeddingLabel = makeLabelPlane('EMBEDDING', '#8cdae6', 0.84, 0.13, 36);
+  embeddingLabel.position.set(-1.47, -0.76, 0.02);
+  generationGroup.add(embeddingLabel);
+
+  // Decoder chamber: a custom layered enclosure with attention, feed-forward,
+  // and normalization stages. Its internals remain visible through the glass.
+  panel(1.02, 1.68, 0.52, chassisMat, -0.36, 0.02, -0.34, null);
+  panel(0.89, 1.53, 0.08, darkPanelMat, -0.36, 0.02, 0.19, null);
+  panel(0.82, 0.36, 0.045, glassMat, -0.36, 0.48, 0.29, null);
+  panel(0.82, 0.36, 0.045, glassMat, -0.36, 0.02, 0.29, null);
+  panel(0.82, 0.36, 0.045, glassMat, -0.36, -0.44, 0.29, null);
+
+  const decoderTitle = makeLabelPlane('DECODER STACK', '#d2f8fb', 0.95, 0.14, 39);
+  decoderTitle.position.set(-0.36, 0.94, 0.06);
+  generationGroup.add(decoderTitle);
+  const layerLabels = [
+    { text: 'CAUSAL ATTENTION', y: 0.48, color: '#91eff6' },
+    { text: 'FEED-FORWARD', y: 0.02, color: '#c4baff' },
+    { text: 'RESIDUAL / NORM', y: -0.44, color: '#f0c99e' }
+  ];
+  layerLabels.forEach((item) => {
+    const tag = makeLabelPlane(item.text, item.color, 0.69, 0.095, 25);
+    tag.position.set(-0.36, item.y - 0.12, 0.38);
+    generationGroup.add(tag);
+  });
+
+  // Head assemblies in the causal-attention layer.
+  const headRings = [];
+  for (let i = 0; i < 4; i++) {
+    const x = -0.36 + (i - 1.5) * 0.15;
+    const node = new THREE.Mesh(
+      new THREE.SphereGeometry(0.042, 16, 12),
+      i % 2 ? violetMat : cyanMat
+    );
+    node.position.set(x, 0.57, 0.40);
+    generationGroup.add(node);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.061, 0.004, 6, 28),
+      new THREE.MeshBasicMaterial({ color: i % 2 ? 0xaaa0ff : 0x73e7f1, transparent: true, opacity: 0.6 })
+    );
+    ring.position.copy(node.position);
+    generationGroup.add(ring);
+    headRings.push(ring);
+  }
+
+  // Feed-forward sublayer: a small but fully connected learned feature network.
+  const feedNodes = [];
+  for (let row = 0; row < 3; row++) {
+    const rowNodes = [];
+    for (let col = 0; col < 5; col++) {
+      const p = new THREE.Vector3(-0.36 + (col - 2) * 0.125, -0.02 - row * 0.085, 0.405);
+      const node = new THREE.Mesh(
+        new THREE.SphereGeometry(0.022, 12, 10),
+        row === 1 ? violetMat : cyanMat
+      );
+      node.position.copy(p);
+      generationGroup.add(node);
+      rowNodes.push(p);
+    }
+    feedNodes.push(rowNodes);
+  }
+  for (let row = 0; row < feedNodes.length - 1; row++) {
+    feedNodes[row].forEach((p, i) => {
+      feedNodes[row + 1].forEach((q, j) => {
+        if ((i + j) % 2 === 0) {
+          const link = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.0028, 0.0028, p.distanceTo(q), 5, 1),
+            new THREE.MeshBasicMaterial({ color: 0x9b9be8, transparent: true, opacity: 0.48 })
+          );
+          link.position.copy(p).add(q).multiplyScalar(0.5);
+          link.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize());
+          generationGroup.add(link);
+        }
+      });
+    });
+  }
+
+  const chamberRotor = new THREE.Mesh(
+    new THREE.TorusGeometry(0.67, 0.006, 7, 112),
+    new THREE.MeshBasicMaterial({ color: 0x65dce9, transparent: true, opacity: 0.48 })
+  );
+  chamberRotor.position.set(-0.36, 0.02, -0.30);
+  chamberRotor.rotation.set(0.4, 0.2, 0.1);
+  generationGroup.add(chamberRotor);
+
+  // Logits and softmax are shown as a calibrated probability field with one
+  // selected continuation, rather than a decorative floating wireframe orb.
+  const logitsCenterX = 1.22;
+  const logitsValues = [0.22, 0.35, 0.18, 0.78, 0.49, 0.28, 0.60, 0.15, 0.32];
+  const probabilityBars = [];
+  logitsValues.forEach((value, i) => {
+    const height = 0.14 + value * 0.66;
+    const x = logitsCenterX + (i - 4) * 0.115;
+    const material = i === 3 ? amberMat : (i % 2 ? cyanMat : violetMat);
+    const bar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.026, 0.035, height, 12, 2, false),
+      material
+    );
+    bar.position.set(x, -0.37 + height * 0.5, 0.12);
+    bar.castShadow = true;
+    generationGroup.add(bar);
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.029, 12, 10),
+      material
+    );
+    cap.position.set(x, -0.37 + height, 0.12);
+    generationGroup.add(cap);
+    probabilityBars.push({ bar, cap, baseHeight: height, selected: i === 3 });
+  });
+  const logitsLabel = makeLabelPlane('NEXT-TOKEN LOGITS', '#a8d7e4', 1.08, 0.14, 34);
+  logitsLabel.position.set(logitsCenterX, 0.84, 0.10);
+  generationGroup.add(logitsLabel);
+
+  // The chosen next token sits in a separate, illuminated output capsule.
+  panel(0.64, 0.46, 0.18, chassisMat, 2.31, 0.10, 0.05, 'LIGHT', '#f7e0b8');
+  const outputHalo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.43, 0.007, 7, 96),
+    new THREE.MeshBasicMaterial({ color: 0xf0bd80, transparent: true, opacity: 0.55 })
+  );
+  outputHalo.position.set(2.31, 0.10, -0.03);
+  outputHalo.rotation.x = Math.PI / 2.2;
+  generationGroup.add(outputHalo);
+  const outputLabel = makeLabelPlane('NEXT TOKEN', '#f0c99e', 0.88, 0.13, 35);
+  outputLabel.position.set(2.31, -0.48, 0.10);
+  generationGroup.add(outputLabel);
+
+  // A single continuous path shows autoregressive progression from context,
+  // through the decoder and probability distribution, to the selected token.
+  const generationPath = stream([
+    new THREE.Vector3(-2.02, -0.70, 0.20),
+    new THREE.Vector3(-1.58, -0.58, 0.28),
+    new THREE.Vector3(-1.03, -0.12, 0.36),
+    new THREE.Vector3(-0.62, -0.12, 0.42),
+    new THREE.Vector3(0.34, -0.12, 0.42),
+    new THREE.Vector3(0.78, -0.18, 0.34),
+    new THREE.Vector3(1.73, -0.10, 0.28),
+    new THREE.Vector3(2.02, 0.10, 0.24)
+  ], 13, 0.046);
+
+  // Thin optical rails make the order of operations legible without clutter.
+  const railMaterial = new THREE.MeshBasicMaterial({ color: 0x5bcfdf, transparent: true, opacity: 0.18 });
+  [
+    [new THREE.Vector3(-1.92, 0.02, -0.20), new THREE.Vector3(-1.12, 0.02, -0.20)],
+    [new THREE.Vector3(0.22, 0.02, -0.22), new THREE.Vector3(0.68, 0.02, -0.22)],
+    [new THREE.Vector3(1.78, 0.02, -0.20), new THREE.Vector3(1.98, 0.02, -0.20)]
+  ].forEach((pair) => {
+    generationGroup.add(new THREE.Mesh(
+      new THREE.CylinderGeometry(0.006, 0.006, pair[0].distanceTo(pair[1]), 6, 1),
+      railMaterial
+    ));
+    const rail = generationGroup.children[generationGroup.children.length - 1];
+    rail.position.copy(pair[0]).add(pair[1]).multiplyScalar(0.5);
+    rail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pair[1].clone().sub(pair[0]).normalize());
+  });
+
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(4.92, 0.045, 0.82),
+    new THREE.MeshPhysicalMaterial({ color: 0x102236, metalness: 0.76, roughness: 0.26, clearcoat: 1 })
+  );
+  base.position.set(0, -0.96, -0.30);
+  base.castShadow = true;
+  generationGroup.add(base);
+  const title = makeLabelPlane('AUTOREGRESSIVE GENERATION  /  TOKEN BY TOKEN', '#9cbccc', 2.9, 0.14, 30);
+  title.position.set(0, 1.18, -0.05);
+  generationGroup.add(title);
+
+  animated.push((t) => {
+    chamberRotor.rotation.z = t * 0.13;
+    chamberRotor.rotation.x = 0.4 + Math.sin(t * 0.31) * 0.05;
+    headRings.forEach((ring, i) => {
+      ring.rotation.z = t * (i % 2 ? -0.19 : 0.19);
+      ring.material.opacity = 0.43 + (Math.sin(t * 2 + i) + 1) * 0.13;
+    });
+    embeddingGroup.rotation.y = Math.sin(t * 0.36) * 0.08;
+    probabilityBars.forEach((item, i) => {
+      const pulse = item.selected ? 0.08 : 0.025;
+      const scale = 1 + Math.sin(t * 1.5 + i * 0.55) * pulse;
+      item.bar.scale.y = scale;
+      item.cap.position.y = -0.37 + item.baseHeight * scale;
+      if (item.selected) item.bar.material.emissiveIntensity = 0.42 + (Math.sin(t * 3.2) + 1) * 0.16;
+    });
+    outputHalo.scale.setScalar(1 + Math.sin(t * 2.2) * 0.045);
+    generationGroup.rotation.y = Math.sin(t * 0.15 + 0.8) * 0.028;
+  });
+}
 buildPerceptron();
 buildArchitecture();
 buildAttention();
