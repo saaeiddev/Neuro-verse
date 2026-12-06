@@ -27,7 +27,7 @@ The repository includes a GitHub Actions workflow that validates the JavaScript 
 ## 3D asset credits and licenses
 The two hero GLB models are served from the Mint public asset CDN. They are published under **CC0 1.0 Universal**:
 - **Anatomical Human Brain** — 19,450 triangles, 1.4 MB. Source: https://mint.gg/free-3d-models/anatomical-human-brain
-- **Blue Humanoid Robot** — 19,548 triangles, 2.2 MB. Source: https://mint.gg/free-3d-models/blue-humanoid-robot
+- **Robot Head Bust** — 18,734 triangles, 1.6 MB, 3 embedded textures. A standalone futuristic robot-head bust replaces the previous full-body humanoid on the AI hero. Source: https://mint.gg/free-3d-models/robot-head-bust (CC0 1.0 Universal).
 
 ## Neuroscience detail assets
 - **Fig-7 cortical neuron reconstruction (NMO_10170)** from NeuroMorpho.Org, archived in the Mallick collection. The 3D form is generated from the standardized SWC reconstruction and includes the recorded soma, axon and dendritic arbors. NeuroMorpho.Org data is available under **CC BY 4.0**. Source record: https://neuromorpho.org/neuron_info.jsp?neuron_name=Fig-7
