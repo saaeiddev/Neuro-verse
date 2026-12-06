@@ -2277,7 +2277,7 @@ function setDetailTab(kind, tab) {
   detailLegend.innerHTML = isHuman && tab === 'regions'
     ? BRAIN_REGION_INFO.map((region) => '<span><i class="legend-dot" style="background:#' + region.color.toString(16).padStart(6, '0') + '"></i> ' + region.label.replace(' LOBE', '') + '</span>').join('')
     : (isHuman && tab === 'synapse'
-      ? '<span><i class="legend-dot" style="background:#e5a5a0"></i> PRESYNAPTIC BOUTON</span><span><i class="legend-dot" style="background:#ffcf78"></i> NEUROTRANSMITTERS</span><span><i class="legend-dot" style="background:#a99acb"></i> SYNAPTIC CLEFT</span><span><i class="legend-dot" style="background:#83eff0"></i> POSTSYNAPTIC RECEPTORS</span>'
+      ? '<span><i class="legend-dot" style="background:#df8f94"></i> PRESYNAPTIC TERMINAL</span><span><i class="legend-dot" style="background:#a99acb"></i> SYNAPTIC VESICLES</span><span><i class="legend-dot" style="background:#7f9bd7"></i> CALCIUM CHANNELS</span><span><i class="legend-dot" style="background:#ffcf78"></i> NEUROTRANSMITTERS</span><span><i class="legend-dot" style="background:#d7b783"></i> SYNAPTIC CLEFT</span><span><i class="legend-dot" style="background:#83eff0"></i> POSTSYNAPTIC RECEPTORS</span><span><i class="legend-dot" style="background:#75b9c1"></i> DENDRITIC SPINE</span>'
       : (isHuman
         ? '<span><i class="legend-dot legend-dot--warm"></i> BIOLOGICAL SIGNAL</span><span><i class="legend-dot legend-dot--cool"></i> NEURAL ACTIVITY</span>'
         : (tab === 'attention'
