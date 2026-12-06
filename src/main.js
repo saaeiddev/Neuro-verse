@@ -599,6 +599,13 @@ function loadBiologyModel(url, targetGroup, kind, targetSize) {
     if (settled) return;
     settled = true;
     console.warn(kind + ' model could not be loaded:', reason);
+    if (kind === 'neuron') {
+      showToast('LOCAL GLB UNAVAILABLE — USING LOCAL MORPHOLOGY DATA');
+      const status = document.getElementById('fieldNote');
+      if (status) status.textContent = 'The bundled GLB could not be loaded. Reconstructing the neuron from the local NeuroMorpho.Org tracing instead.';
+      loadReconstructedNeuron();
+      return;
+    }
     showToast(kind.toUpperCase() + ' MODEL UNAVAILABLE — CHECK CONNECTION');
     const status = document.getElementById('fieldNote');
     if (status) status.textContent = kind === 'neuron'
@@ -608,6 +615,16 @@ function loadBiologyModel(url, targetGroup, kind, targetSize) {
   loader.load(url, (gltf) => {
     const model = gltf.scene;
     styleLoadedModel(model, true);
+    if (kind === 'neuron' && Array.isArray(model.userData?.axonSignalPath) && model.userData.axonSignalPath.length > 1) {
+      const bounds = new THREE.Box3().setFromObject(model);
+      const center = bounds.getCenter(new THREE.Vector3());
+      const size = bounds.getSize(new THREE.Vector3());
+      const factor = targetSize / (Math.max(size.x, size.y, size.z) || 1);
+      const pathPoints = model.userData.axonSignalPath.map((point) =>
+        new THREE.Vector3(point[0], point[1], point[2]).sub(center).multiplyScalar(factor)
+      );
+      neuronAxonCurve = new THREE.CatmullRomCurve3(pathPoints);
+    }
     centerAndScale(model, targetSize);
     model.traverse((child) => {
       if (!child.isMesh) return;
@@ -1037,7 +1054,7 @@ async function loadReconstructedNeuron() {
 }
 
 function buildNeuron() {
-  // Start signal markers now; the route is replaced with the recorded axon once the SWC loads.
+  // Start signal markers; the bundled GLB provides the recorded axon route.
   for (let i = 0; i < 4; i++) {
     const pulse = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.026, 0),
@@ -1046,7 +1063,8 @@ function buildNeuron() {
     neuronGroup.add(pulse);
     neuronPulseMeshes.push(pulse);
   }
-  loadReconstructedNeuron();
+  neuronGroup.scale.setScalar(window.innerWidth < 600 ? 0.53 : 1);
+  loadBiologyModel('./assets/fig7-cortical-neuron.glb', neuronGroup, 'neuron', 4.65);
 }
 
 function buildSynapse() {
