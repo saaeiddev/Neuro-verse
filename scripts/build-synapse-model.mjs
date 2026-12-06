@@ -103,14 +103,14 @@ function addTubeSegment(materialIndex, start, end, startRadius, endRadius = star
   }
 }
 
-function addPolyline(materialIndex, points, radius, endRadius = radius, radialSegments = 8) {
+function addPolyline(materialIndex, points, radius, endRadius = radius, radialSegments = 8, ringSegments = 3) {
   for (let i = 0; i < points.length - 1; i++) {
     const t0 = i / (points.length - 1);
     const t1 = (i + 1) / (points.length - 1);
     addTubeSegment(materialIndex, points[i], points[i + 1],
       radius + (endRadius - radius) * t0,
       radius + (endRadius - radius) * t1,
-      radialSegments, 3);
+      radialSegments, ringSegments);
   }
 }
 
@@ -141,7 +141,7 @@ function addTorusY(materialIndex, ringRadius, y, tubeRadius, radialSegments = 56
   }
 }
 
-function addOrganicShell(materialIndex, center, radii, thetaMin, thetaMax, seed, edgeMaterialIndex = 14, thetaSegments = 58, phiSegments = 46) {
+function addOrganicShell(materialIndex, center, radii, thetaMin, thetaMax, seed, edgeMaterialIndex = 14, thetaSegments = 58, phiSegments = 46, edgeSegments = 42, edgeRadialSegments = 9, edgeRingSegments = 3) {
   const b = buckets[materialIndex];
   const intervals = [[0.0, 0.72], [2.42, TAU]];
   const thickness = Math.min(0.038, Math.min(radii[0], radii[1], radii[2]) * 0.12);
@@ -194,20 +194,20 @@ function addOrganicShell(materialIndex, center, radii, thetaMin, thetaMax, seed,
     // Rounded membrane edges make the cutaway read as a real membrane, not a flat disk.
     for (const phi of [interval[0], interval[1]]) {
       const edge = [];
-      for (let i = 0; i <= 42; i++) {
-        const theta = thetaMin + (thetaMax - thetaMin) * i / 42;
+      for (let i = 0; i <= edgeSegments; i++) {
+        const theta = thetaMin + (thetaMax - thetaMin) * i / edgeSegments;
         edge.push(surfacePoint(theta, phi, false).p);
       }
-      addPolyline(edgeMaterialIndex, edge, edgeRadius, edgeRadius * 0.72, 9);
+      addPolyline(edgeMaterialIndex, edge, edgeRadius, edgeRadius * 0.72, edgeRadialSegments, edgeRingSegments);
     }
 
     for (const theta of [thetaMin, thetaMax]) {
       const edge = [];
-      for (let i = 0; i <= 44; i++) {
-        const phi = interval[0] + (interval[1] - interval[0]) * i / 44;
+      for (let i = 0; i <= edgeSegments + 2; i++) {
+        const phi = interval[0] + (interval[1] - interval[0]) * i / (edgeSegments + 2);
         edge.push(surfacePoint(theta, phi, false).p);
       }
-      addPolyline(14, edge, 0.021, 0.018, 9);
+      addPolyline(edgeMaterialIndex, edge, edgeRadius, edgeRadius * 0.82, edgeRadialSegments, edgeRingSegments);
     }
   }
 }
@@ -318,7 +318,7 @@ const vesicles = [
 ];
 for (let i = 0; i < vesicles.length; i++) {
   const [x, y, z, r] = vesicles[i];
-  addOrganicShell(3, [x, y, z], [r, r * 0.97, r], 0, Math.PI, i * 0.61, 3, 18, 18);
+  addOrganicShell(3, [x, y, z], [r, r * 0.97, r], 0, Math.PI, i * 0.61, 3, 18, 18, 14, 5, 2);
   addSphere(4, [x, y, z], [r * 0.72, r * 0.70, r * 0.72], 18, 24, i * 0.37);
   for (let m = 0; m < 3; m++) {
     const angle = m / 3 * TAU + i * 0.4;
@@ -335,7 +335,7 @@ const docked = [[-0.27, 0.56, 0.12], [0.08, 0.55, 0.25], [0.36, 0.58, -0.10], [-
 for (let i = 0; i < docked.length; i++) {
   const [x, y, z] = docked[i];
   const r = 0.145 + (i % 2) * 0.012;
-  addOrganicShell(3, [x, y, z], [r, r * 0.94, r], 0, Math.PI, 7 + i, 3, 18, 18);
+  addOrganicShell(3, [x, y, z], [r, r * 0.94, r], 0, Math.PI, 7 + i, 3, 18, 18, 14, 5, 2);
   addSphere(4, [x, y, z], [r * 0.70, r * 0.68, r * 0.70], 20, 26, i);
   addTorusY(13, r * 0.72, y - r * 0.62, 0.015, 26, 8, x, z);
   for (let strand = 0; strand < 3; strand++) {
