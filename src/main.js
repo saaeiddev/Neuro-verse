@@ -644,7 +644,7 @@ function loadBiologyModel(url, targetGroup, kind, targetSize) {
 
 function addNeuronSegmentInstances(parent, segments, mat, radiusMultiplier = 1.8) {
   if (!segments.length) return null;
-  const geometry = new THREE.CylinderGeometry(0.82, 1, 1, 12, 1, false);
+  const geometry = new THREE.CylinderGeometry(0.72, 1, 1, 20, 4, false);
   const mesh = new THREE.InstancedMesh(geometry, mat, segments.length);
   const dummy = new THREE.Object3D();
   const axis = new THREE.Vector3(0, 1, 0);
@@ -671,7 +671,7 @@ function addNeuronSegmentInstances(parent, segments, mat, radiusMultiplier = 1.8
 function addNeuronSpines(parent, dendriteSegments) {
   const stems = [];
   const heads = [];
-  const maxSpines = 520;
+  const maxSpines = 760;
   let index = 0;
 
   for (const segment of dendriteSegments) {
@@ -709,7 +709,7 @@ function addNeuronSpines(parent, dendriteSegments) {
     metalness: 0.0,
     clearcoat: 0.24
   });
-  const stemGeometry = new THREE.CylinderGeometry(0.62, 1, 1, 6, 1, false);
+  const stemGeometry = new THREE.CylinderGeometry(0.58, 1, 1, 10, 2, false);
   const stemMesh = new THREE.InstancedMesh(stemGeometry, stemMaterial, stems.length);
   const dummy = new THREE.Object3D();
   const axis = new THREE.Vector3(0, 1, 0);
@@ -727,12 +727,15 @@ function addNeuronSpines(parent, dendriteSegments) {
   stemMesh.computeBoundingSphere();
   parent.add(stemMesh);
 
-  const headGeometry = new THREE.SphereGeometry(1, 8, 6);
+  const headGeometry = new THREE.SphereGeometry(1, 16, 12);
   const headMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0xd5b4b1,
-    roughness: 0.36,
+    color: 0xcda9a3,
+    roughness: 0.48,
     metalness: 0.0,
-    clearcoat: 0.5
+    clearcoat: 0.28,
+    clearcoatRoughness: 0.42,
+    sheen: 0.16,
+    sheenColor: new THREE.Color(0xf0d4ca)
   });
   const headMesh = new THREE.InstancedMesh(headGeometry, headMaterial, heads.length);
   heads.forEach((head, i) => {
@@ -744,6 +747,42 @@ function addNeuronSpines(parent, dendriteSegments) {
   headMesh.instanceMatrix.needsUpdate = true;
   headMesh.computeBoundingSphere();
   parent.add(headMesh);
+}
+
+
+function addAxonTerminalBoutons(parent, nodes, positionOf, scale) {
+  const terminals = [...nodes.values()].filter((node) =>
+    node.type === 2 && node.children.length === 0 && node.parent > 0
+  );
+  if (!terminals.length) return;
+
+  const geometry = new THREE.SphereGeometry(1, 18, 14);
+  const material = new THREE.MeshPhysicalMaterial({
+    color: 0xa9c5c5,
+    roughness: 0.43,
+    metalness: 0.0,
+    clearcoat: 0.34,
+    clearcoatRoughness: 0.34,
+    sheen: 0.15,
+    sheenColor: new THREE.Color(0xe0eeea)
+  });
+  const boutons = new THREE.InstancedMesh(geometry, material, terminals.length);
+  const dummy = new THREE.Object3D();
+
+  terminals.forEach((node, index) => {
+    const radius = Math.max(0.009, node.radius * scale * 2.15);
+    dummy.position.copy(positionOf(node));
+    dummy.scale.set(radius * 1.12, radius, radius);
+    dummy.rotation.set(index * 0.07, index * 0.11, index * 0.05);
+    dummy.updateMatrix();
+    boutons.setMatrixAt(index, dummy.matrix);
+  });
+
+  boutons.instanceMatrix.needsUpdate = true;
+  boutons.computeBoundingSphere();
+  boutons.castShadow = true;
+  boutons.receiveShadow = true;
+  parent.add(boutons);
 }
 
 function buildNeuronFromSWC(sourceText) {
@@ -826,36 +865,36 @@ function buildNeuronFromSWC(sourceText) {
   const neuronModel = new THREE.Group();
   neuronModel.rotation.set(0.08, -0.14, -0.08);
   const basalMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0xb77f90,
-    roughness: 0.43,
-    metalness: 0.015,
-    clearcoat: 0.38,
-    clearcoatRoughness: 0.3,
-    sheen: 0.22,
-    sheenColor: new THREE.Color(0xe0b7c1)
+    color: 0xb99491,
+    roughness: 0.52,
+    metalness: 0.0,
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.42,
+    sheen: 0.2,
+    sheenColor: new THREE.Color(0xe4c6bd)
   });
   const apicalMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0xd0a0a9,
-    roughness: 0.46,
-    metalness: 0.01,
-    clearcoat: 0.3,
-    clearcoatRoughness: 0.34,
-    sheen: 0.18,
-    sheenColor: new THREE.Color(0xe9c5c6)
+    color: 0xd1aaa1,
+    roughness: 0.54,
+    metalness: 0.0,
+    clearcoat: 0.2,
+    clearcoatRoughness: 0.44,
+    sheen: 0.17,
+    sheenColor: new THREE.Color(0xf0d7cb)
   });
   const axonMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0x79b9c5,
-    roughness: 0.37,
-    metalness: 0.025,
-    clearcoat: 0.45,
-    clearcoatRoughness: 0.26,
-    sheen: 0.16,
-    sheenColor: new THREE.Color(0xc2e5e9)
+    color: 0x9bbdc0,
+    roughness: 0.48,
+    metalness: 0.0,
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.36,
+    sheen: 0.14,
+    sheenColor: new THREE.Color(0xd2e5df)
   });
 
-  addNeuronSegmentInstances(neuronModel, basal, basalMaterial, 1.9);
-  addNeuronSegmentInstances(neuronModel, apical, apicalMaterial, 1.9);
-  addNeuronSegmentInstances(neuronModel, axon, axonMaterial, 1.65);
+  addNeuronSegmentInstances(neuronModel, basal, basalMaterial, 1.72);
+  addNeuronSegmentInstances(neuronModel, apical, apicalMaterial, 1.72);
+  addNeuronSegmentInstances(neuronModel, axon, axonMaterial, 1.52);
 
   // The published reconstruction records three soma contour samples. Use them to
   // position a softly irregular biological soma, rather than a generic glossy sphere.
@@ -866,30 +905,36 @@ function buildNeuronFromSWC(sourceText) {
     somaCenter.divideScalar(somaNodes.length);
     const somaRadius = Math.max(...somaNodes.map((node) => node.radius)) * scale;
 
-    const somaGeometry = new THREE.SphereGeometry(1, 64, 48);
+    const somaGeometry = new THREE.SphereGeometry(1, 128, 96);
     const vertices = somaGeometry.getAttribute('position');
     for (let i = 0; i < vertices.count; i++) {
       const x = vertices.getX(i);
       const y = vertices.getY(i);
       const z = vertices.getZ(i);
-      const organicVariation = 1 + 0.022 * (
+      const broadFolds = (
         Math.sin(x * 7.1 + y * 4.2) +
         Math.sin(y * 8.3 + z * 5.6) +
         Math.cos(z * 6.8 + x * 3.9)
       ) / 3;
+      const fineSurface = (
+        Math.sin(x * 19.0 + z * 13.0) *
+        Math.cos(y * 17.0 - x * 8.0) +
+        Math.sin(z * 23.0 + y * 11.0)
+      ) / 3;
+      const organicVariation = 1 + 0.032 * broadFolds + 0.006 * fineSurface;
       vertices.setXYZ(i, x * organicVariation, y * organicVariation, z * organicVariation);
     }
     somaGeometry.computeVertexNormals();
     const somaMesh = new THREE.Mesh(
       somaGeometry,
       new THREE.MeshPhysicalMaterial({
-        color: 0xd09aa6,
-        roughness: 0.4,
-        metalness: 0.015,
-        clearcoat: 0.55,
-        clearcoatRoughness: 0.3,
-        sheen: 0.2,
-        sheenColor: new THREE.Color(0xecc2c8)
+        color: 0xd6b4aa,
+        roughness: 0.5,
+        metalness: 0.0,
+        clearcoat: 0.3,
+        clearcoatRoughness: 0.4,
+        sheen: 0.22,
+        sheenColor: new THREE.Color(0xf0d7ca)
       })
     );
     somaMesh.position.copy(somaCenter);
@@ -903,12 +948,15 @@ function buildNeuronFromSWC(sourceText) {
   // one continuous cellular structure rather than a collection of separate sticks.
   const junctionNodes = allNodes.filter((node) => node.type !== 1 && node.children.length > 1);
   if (junctionNodes.length) {
-    const junctionGeometry = new THREE.SphereGeometry(1, 10, 8);
+    const junctionGeometry = new THREE.SphereGeometry(1, 18, 14);
     const junctionMaterial = new THREE.MeshPhysicalMaterial({
-      color: 0xc08b9a,
-      roughness: 0.45,
-      metalness: 0.01,
-      clearcoat: 0.28
+      color: 0xc19a95,
+      roughness: 0.52,
+      metalness: 0.0,
+      clearcoat: 0.2,
+      clearcoatRoughness: 0.45,
+      sheen: 0.15,
+      sheenColor: new THREE.Color(0xe6c9c1)
     });
     const junctionMesh = new THREE.InstancedMesh(junctionGeometry, junctionMaterial, junctionNodes.length);
     const dummy = new THREE.Object3D();
@@ -924,6 +972,7 @@ function buildNeuronFromSWC(sourceText) {
   }
 
   addNeuronSpines(neuronModel, allDendrites);
+  addAxonTerminalBoutons(neuronModel, nodes, positionOf, scale);
 
   // Use the recorded axon path for the travelling electrical signal.
   const axonRoots = allNodes.filter((node) => node.type === 2 && nodes.has(node.parent) && nodes.get(node.parent).type === 1);
@@ -968,6 +1017,8 @@ function buildNeuronFromSWC(sourceText) {
 
 async function loadReconstructedNeuron() {
   try {
+    // The real neuron tracing is committed in this repository and loaded by a
+    // relative path. The neuron experience does not download a model from a CDN.
     const response = await fetch('./assets/fig7-cortical-neuron.swc.gz.b64', { cache: 'force-cache' });
     if (!response.ok) throw new Error('Morphology file returned HTTP ' + response.status);
     const encoded = (await response.text()).trim();
