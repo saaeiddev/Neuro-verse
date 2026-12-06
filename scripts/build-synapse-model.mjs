@@ -144,7 +144,8 @@ function addTorusY(materialIndex, ringRadius, y, tubeRadius, radialSegments = 56
 function addOrganicShell(materialIndex, center, radii, thetaMin, thetaMax, seed, edgeMaterialIndex = 14, thetaSegments = 58, phiSegments = 46) {
   const b = buckets[materialIndex];
   const intervals = [[0.0, 0.72], [2.42, TAU]];
-  const thickness = 0.038;
+  const thickness = Math.min(0.038, Math.min(radii[0], radii[1], radii[2]) * 0.12);
+  const edgeRadius = Math.min(0.022, Math.min(radii[0], radii[1], radii[2]) * 0.18);
 
   function surfacePoint(theta, phi, inner) {
     const st = Math.sin(theta), ct = Math.cos(theta);
@@ -197,7 +198,7 @@ function addOrganicShell(materialIndex, center, radii, thetaMin, thetaMax, seed,
         const theta = thetaMin + (thetaMax - thetaMin) * i / 42;
         edge.push(surfacePoint(theta, phi, false).p);
       }
-      addPolyline(edgeMaterialIndex, edge, 0.022, 0.016, 9);
+      addPolyline(edgeMaterialIndex, edge, edgeRadius, edgeRadius * 0.72, 9);
     }
 
     for (const theta of [thetaMin, thetaMax]) {
