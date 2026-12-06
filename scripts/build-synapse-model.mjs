@@ -141,11 +141,9 @@ function addTorusY(materialIndex, ringRadius, y, tubeRadius, radialSegments = 56
   }
 }
 
-function addOrganicShell(materialIndex, center, radii, thetaMin, thetaMax, seed) {
+function addOrganicShell(materialIndex, center, radii, thetaMin, thetaMax, seed, edgeMaterialIndex = 14, thetaSegments = 58, phiSegments = 46) {
   const b = buckets[materialIndex];
   const intervals = [[0.0, 0.72], [2.42, TAU]];
-  const thetaSegments = 58;
-  const phiSegments = 46;
   const thickness = 0.038;
 
   function surfacePoint(theta, phi, inner) {
@@ -199,7 +197,7 @@ function addOrganicShell(materialIndex, center, radii, thetaMin, thetaMax, seed)
         const theta = thetaMin + (thetaMax - thetaMin) * i / 42;
         edge.push(surfacePoint(theta, phi, false).p);
       }
-      addPolyline(14, edge, 0.022, 0.016, 9);
+      addPolyline(edgeMaterialIndex, edge, 0.022, 0.016, 9);
     }
 
     for (const theta of [thetaMin, thetaMax]) {
@@ -319,9 +317,8 @@ const vesicles = [
 ];
 for (let i = 0; i < vesicles.length; i++) {
   const [x, y, z, r] = vesicles[i];
-  addSphere(3, [x, y, z], [r, r * 0.97, r], 22, 28, i * 0.61);
+  addOrganicShell(3, [x, y, z], [r, r * 0.97, r], 0, Math.PI, i * 0.61, 3, 18, 18);
   addSphere(4, [x, y, z], [r * 0.72, r * 0.70, r * 0.72], 18, 24, i * 0.37);
-  addTorusY(3, r * 0.94, y + r * 0.12, 0.006, 22, 6, x, z);
   for (let m = 0; m < 3; m++) {
     const angle = m / 3 * TAU + i * 0.4;
     addMolecule([
@@ -337,7 +334,7 @@ const docked = [[-0.27, 0.56, 0.12], [0.08, 0.55, 0.25], [0.36, 0.58, -0.10], [-
 for (let i = 0; i < docked.length; i++) {
   const [x, y, z] = docked[i];
   const r = 0.145 + (i % 2) * 0.012;
-  addSphere(3, [x, y, z], [r, r * 0.94, r], 24, 32, 7 + i);
+  addOrganicShell(3, [x, y, z], [r, r * 0.94, r], 0, Math.PI, 7 + i, 3, 18, 18);
   addSphere(4, [x, y, z], [r * 0.70, r * 0.68, r * 0.70], 20, 26, i);
   addTorusY(13, r * 0.72, y - r * 0.62, 0.015, 26, 8, x, z);
   for (let strand = 0; strand < 3; strand++) {
