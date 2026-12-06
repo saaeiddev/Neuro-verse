@@ -106,6 +106,7 @@ button { color: inherit; }
 .detail-legend { display: flex; gap: 20px; align-items: center; color: rgba(190,205,223,.46); font-size: 7px; padding: 10px 0; }
 .detail-legend span { display: flex; align-items: center; gap: 7px; }
 .detail-legend.is-regions { max-width: 520px; flex-wrap: wrap; justify-content: flex-end; gap: 8px 13px; }
+.detail-legend.is-synapse { max-width: 580px; flex-wrap: wrap; justify-content: flex-end; gap: 8px 13px; }
 .legend-dot { width: 5px; height: 5px; border-radius: 50%; display: inline-block; }
 .legend-dot--warm { background: var(--human); box-shadow: 0 0 9px rgba(241,165,169,.7); }
 .legend-dot--cool { background: var(--ai); box-shadow: 0 0 9px rgba(93,227,247,.7); }
