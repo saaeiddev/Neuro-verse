@@ -211,44 +211,263 @@ function styleLoadedModel(root, isHuman) {
   });
 }
 
+function brainSurfacePoint(side, u, v, lift = 0) {
+  const phase = side > 0 ? 0.55 : 2.1;
+  const foldA = Math.sin(10.5 * u + 2.7 * Math.sin(4.2 * v) + phase) * Math.cos(7.5 * v);
+  const foldB = Math.sin(18.5 * u - 5.2 * v + phase * 1.7) * Math.sin(11.0 * v + 0.6);
+  const foldC = Math.sin(4.1 * u + 3.4 * v + phase) * Math.cos(3.2 * u - 1.6 * v);
+  const r = 1 + 0.043 * foldA + 0.018 * foldB + 0.025 * foldC + lift;
+  return new THREE.Vector3(
+    side * (0.105 + 0.455 * Math.cos(v) * Math.cos(u) * r),
+    0.565 * Math.sin(v) * r - 0.025 * Math.cos(v),
+    0.79 * Math.cos(v) * Math.sin(u) * r
+  );
+}
+
+function createBrainHemisphere(side, tissueMaterial, grooveMaterial) {
+  const uSegments = 96;
+  const vSegments = 72;
+  const positions = [];
+  const indices = [];
+  const uMin = -Math.PI * 0.49;
+  const uMax = Math.PI * 0.49;
+  const vMin = -1.34;
+  const vMax = 1.34;
+
+  for (let j = 0; j <= vSegments; j++) {
+    const v = vMin + (vMax - vMin) * j / vSegments;
+    for (let i = 0; i <= uSegments; i++) {
+      const u = uMin + (uMax - uMin) * i / uSegments;
+      const p = brainSurfacePoint(side, u, v);
+      positions.push(p.x, p.y, p.z);
+    }
+  }
+
+  for (let j = 0; j < vSegments; j++) {
+    for (let i = 0; i < uSegments; i++) {
+      const a = j * (uSegments + 1) + i;
+      const b = a + 1;
+      const c = a + uSegments + 1;
+      const d = c + 1;
+      if (side > 0) indices.push(a, c, b, b, c, d);
+      else indices.push(a, b, c, b, d, c);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const hemisphere = new THREE.Mesh(geometry, tissueMaterial);
+  hemisphere.castShadow = true;
+  hemisphere.receiveShadow = true;
+
+  // Cortical sulci are drawn as fine, curved grooves directly over the folded surface.
+  for (let line = 0; line < 13; line++) {
+    const baseV = -1.13 + line * 2.26 / 12;
+    const points = [];
+    for (let sample = 0; sample <= 46; sample++) {
+      const t = sample / 46;
+      const u = -1.39 + t * 2.78;
+      const v = THREE.MathUtils.clamp(
+        baseV + 0.115 * Math.sin(u * (3.4 + (line % 4) * 0.45) + line * 1.17) +
+        0.045 * Math.sin(u * 10.1 + line * 0.83),
+        -1.29, 1.29
+      );
+      points.push(brainSurfacePoint(side, u, v, 0.009));
+    }
+    const sulcus = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 64, 0.0075, 6, false),
+      grooveMaterial
+    );
+    hemisphere.add(sulcus);
+  }
+  return hemisphere;
+}
+
 function createFallbackBrain() {
   const group = new THREE.Group();
-  const baseMat = new THREE.MeshPhysicalMaterial({ color: 0xe6a3a8, roughness: 0.38, clearcoat: 0.55, clearcoatRoughness: 0.24 });
-  const lobes = [
-    [-0.38, 0.05, 0.08, 0.58, 0.48, 0.55], [0.35, 0.04, 0.1, 0.58, 0.49, 0.56],
-    [-0.15, 0.18, -0.31, 0.55, 0.39, 0.46], [0.28, 0.2, -0.3, 0.53, 0.4, 0.45],
-    [0, -0.36, -0.18, 0.38, 0.3, 0.35]
-  ];
-  lobes.forEach((v) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 32), baseMat);
-    m.position.set(v[0], v[1], v[2]);
-    m.scale.set(v[3], v[4], v[5]);
-    group.add(m);
+  const leftTissue = new THREE.MeshPhysicalMaterial({
+    color: 0xd895a3, roughness: 0.53, metalness: 0.015,
+    clearcoat: 0.28, clearcoatRoughness: 0.38, sheen: 0.24,
+    side: THREE.DoubleSide
   });
+  const rightTissue = leftTissue.clone();
+  rightTissue.color.setHex(0xe5a6ad);
+  const grooveMaterial = new THREE.MeshStandardMaterial({
+    color: 0x985e75, roughness: 0.84, metalness: 0,
+    transparent: true, opacity: 0.36, depthWrite: false
+  });
+
+  // Two anatomically split, irregular cortical hemispheres with visible gyri and sulci.
+  const left = createBrainHemisphere(-1, leftTissue, grooveMaterial);
+  const right = createBrainHemisphere(1, rightTissue, grooveMaterial);
+  group.add(left, right);
+
+  // Cerebellum: smaller folded structure tucked beneath the posterior cortex.
+  const cerebellum = new THREE.Group();
+  cerebellum.position.set(0, -0.43, -0.55);
+  const cerebellumCore = new THREE.Mesh(
+    new THREE.SphereGeometry(0.37, 48, 36),
+    new THREE.MeshPhysicalMaterial({ color: 0xb9768b, roughness: 0.62, clearcoat: 0.18 })
+  );
+  cerebellumCore.scale.set(1.0, 0.7, 0.8);
+  cerebellum.add(cerebellumCore);
+  const foliaMat = new THREE.MeshStandardMaterial({ color: 0x8e596f, roughness: 0.82, transparent: true, opacity: 0.46 });
+  for (let i = 0; i < 9; i++) {
+    const y = -0.2 + i * 0.05;
+    const points = [];
+    for (let s = 0; s <= 28; s++) {
+      const t = s / 28;
+      const x = -0.34 + 0.68 * t;
+      const z = -0.55 * Math.sqrt(Math.max(0.08, 1 - (x / 0.39) ** 2)) - 0.02 * Math.sin(t * 18 + i);
+      points.push(new THREE.Vector3(x, y + 0.025 * Math.sin(t * 12 + i * 0.7), z));
+    }
+    cerebellum.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 38, 0.0065, 5, false), foliaMat));
+  }
+  group.add(cerebellum);
+
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.095, 0.13, 0.62, 24, 1),
+    new THREE.MeshStandardMaterial({ color: 0xb77b8e, roughness: 0.58 })
+  );
+  stem.position.set(0, -0.78, -0.31);
+  stem.rotation.x = -0.16;
+  group.add(stem);
+
+  // Soft anatomical midline fissure.
+  const fissurePoints = [];
+  for (let i = 0; i <= 28; i++) {
+    const t = i / 28;
+    fissurePoints.push(new THREE.Vector3(0, 0.5 - t * 0.78, 0.66 - t * 0.22));
+  }
+  group.add(new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(fissurePoints), 34, 0.008, 6, false),
+    new THREE.MeshStandardMaterial({ color: 0x88576c, roughness: 0.92, transparent: true, opacity: 0.45 })
+  ));
   return group;
 }
 
 function createFallbackRobot() {
   const group = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x5ca7c4, metalness: 0.75, roughness: 0.24 });
-  const darkMat = material(0x1b2b3c, 0.35, 0.8);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 32, 24), bodyMat);
-  head.position.y = 1.15; group.add(head);
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.78, 0.34), bodyMat);
-  torso.position.y = 0.45; group.add(torso);
-  const hips = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.22, 0.32), darkMat);
-  hips.position.y = -0.05; group.add(hips);
-  [-0.22, 0.22].forEach((x) => {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.75, 20), darkMat);
-    leg.position.set(x, -0.54, 0); group.add(leg);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.82, 20), bodyMat);
-    arm.position.set(x * 2.3, 0.46, 0); arm.rotation.z = x > 0 ? -0.1 : 0.1; group.add(arm);
+  const armor = new THREE.MeshPhysicalMaterial({
+    color: 0x328eae, metalness: 0.78, roughness: 0.23,
+    clearcoat: 0.9, clearcoatRoughness: 0.2
   });
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.07, 0.08), new THREE.MeshBasicMaterial({ color: 0x72efff }));
-  visor.position.set(0, 1.16, 0.26); group.add(visor);
+  const armorLight = new THREE.MeshPhysicalMaterial({
+    color: 0x8ac9d9, metalness: 0.72, roughness: 0.2,
+    clearcoat: 1
+  });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x142738, metalness: 0.82, roughness: 0.3 });
+  const joint = new THREE.MeshStandardMaterial({ color: 0x263e50, metalness: 0.9, roughness: 0.24 });
+  const glow = new THREE.MeshStandardMaterial({
+    color: 0x8af5ff, metalness: 0.22, roughness: 0.16,
+    emissive: 0x22d6ee, emissiveIntensity: 1.6
+  });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xd5a66c, metalness: 0.84, roughness: 0.24 });
+  const add = (geometry, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = group) => {
+    const mesh = new THREE.Mesh(geometry, mat);
+    mesh.position.set(x, y, z);
+    mesh.rotation.set(rx, ry, rz);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+  const plate = (points, depth, mat, x, y, z, bevel = 0.035) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i++) shape.lineTo(points[i][0], points[i][1]);
+    shape.closePath();
+    const geometry = new THREE.ExtrudeGeometry(shape, {
+      depth, bevelEnabled: true, bevelSegments: 3, steps: 1,
+      bevelSize: bevel, bevelThickness: bevel, curveSegments: 6
+    });
+    geometry.translate(0, 0, -depth / 2);
+    return add(geometry, mat, x, y, z);
+  };
+  const capsule = (radius, length, mat, x, y, z, rz = 0) =>
+    add(new THREE.CapsuleGeometry(radius, length, 5, 16), mat, x, y, z, 0, 0, rz);
+  const sphere = (x, y, z, sx, sy, sz, mat) => {
+    const mesh = add(new THREE.SphereGeometry(1, 32, 24), mat, x, y, z);
+    mesh.scale.set(sx, sy, sz);
+    return mesh;
+  };
+
+  // Backpack and compact twin energy thrusters.
+  plate([[-0.24, 0.28], [0.24, 0.28], [0.2, -0.35], [-0.2, -0.35]], 0.22, dark, 0, 0.46, -0.24, 0.045);
+  for (const x of [-0.13, 0.13]) {
+    const thruster = add(new THREE.CylinderGeometry(0.075, 0.11, 0.47, 20), armorLight, x, 0.35, -0.34);
+    thruster.rotation.x = Math.PI / 2;
+    add(new THREE.TorusGeometry(0.083, 0.012, 8, 24), gold, x, 0.35, -0.1, Math.PI / 2, 0, 0);
+    sphere(x, 0.12, -0.35, 0.07, 0.07, 0.07, glow);
+  }
+
+  // Pelvis and central torso assembled from shaped armor plates.
+  plate([[-0.34, 0.32], [0.34, 0.32], [0.43, 0.02], [0.29, -0.39], [-0.29, -0.39], [-0.43, 0.02]], 0.34, armor, 0, 0.5, 0, 0.055);
+  plate([[-0.3, 0.25], [0.3, 0.25], [0.24, -0.03], [0.18, -0.22], [-0.18, -0.22], [-0.24, -0.03]], 0.09, armorLight, 0, 0.53, 0.2, 0.035);
+  plate([[-0.17, 0.1], [0.17, 0.1], [0.13, -0.12], [-0.13, -0.12]], 0.08, dark, 0, 0.52, 0.28, 0.025);
+  sphere(0, 0.52, 0.34, 0.105, 0.105, 0.045, glow);
+  add(new THREE.TorusGeometry(0.15, 0.017, 8, 48), gold, 0, 0.52, 0.34);
+  for (let i = 0; i < 3; i++) {
+    add(new THREE.BoxGeometry(0.045, 0.19, 0.018), dark, (i - 1) * 0.09, 0.17, 0.252, 0, 0, -0.18);
+  }
+
+  // Neck and articulated helmet.
+  capsule(0.105, 0.13, joint, 0, 0.98, 0);
+  sphere(0, 1.28, 0, 0.265, 0.255, 0.235, armor);
+  sphere(0, 1.3, 0.16, 0.225, 0.17, 0.11, armorLight);
+  add(new THREE.CapsuleGeometry(0.075, 0.27, 4, 16), dark, 0, 1.29, 0.253, 0, 0, Math.PI / 2);
+  add(new THREE.CapsuleGeometry(0.025, 0.18, 3, 10), glow, 0, 1.29, 0.283, 0, 0, Math.PI / 2);
+  for (const side of [-1, 1]) {
+    plate([[0, 0.1], [0.11, 0.05], [0.09, -0.12], [0, -0.17]], 0.1, armorLight, side * 0.25, 1.3, 0, 0.02);
+    add(new THREE.ConeGeometry(0.055, 0.22, 6), gold, side * 0.19, 1.53, -0.02, 0, 0, side * 0.18);
+    sphere(side * 0.27, 1.29, 0.03, 0.06, 0.09, 0.08, glow);
+  }
+
+  // Shoulder shells, upper arms, elbow bearings and plated forearms.
+  for (const side of [-1, 1]) {
+    const shoulder = sphere(side * 0.48, 0.72, 0, 0.24, 0.23, 0.24, armorLight);
+    shoulder.rotation.z = side * -0.16;
+    plate([[0, 0.15], [0.2, 0.1], [0.18, -0.13], [0, -0.18], [-0.13, -0.04]], 0.09, armor, side * 0.49, 0.73, 0.19, 0.025);
+    capsule(0.115, 0.28, joint, side * 0.57, 0.4, 0);
+    capsule(0.13, 0.34, armor, side * 0.59, 0.34, 0.02, side * 0.09);
+    sphere(side * 0.61, 0.13, 0.02, 0.13, 0.13, 0.13, joint);
+    capsule(0.105, 0.32, armorLight, side * 0.62, -0.11, 0.06, side * -0.06);
+    plate([[-0.11, 0.13], [0.11, 0.13], [0.09, -0.13], [-0.09, -0.13]], 0.08, armor, side * 0.62, -0.1, 0.16, 0.02);
+    sphere(side * 0.62, -0.36, 0.06, 0.125, 0.12, 0.13, joint);
+    for (let finger = 0; finger < 3; finger++) {
+      capsule(0.027, 0.09, armorLight, side * (0.56 + finger * 0.055), -0.49, 0.1);
+    }
+    capsule(0.03, 0.075, gold, side * 0.49, -0.4, 0.13, side * 0.65);
+  }
+
+  // Waist, hips and two individually plated legs.
+  plate([[-0.29, 0.13], [0.29, 0.13], [0.35, -0.14], [0.22, -0.28], [-0.22, -0.28], [-0.35, -0.14]], 0.3, dark, 0, -0.02, 0, 0.045);
+  plate([[-0.16, 0.1], [0.16, 0.1], [0.12, -0.09], [-0.12, -0.09]], 0.08, armorLight, 0, -0.04, 0.19, 0.02);
+  for (const side of [-1, 1]) {
+    capsule(0.14, 0.32, joint, side * 0.17, -0.42, 0);
+    capsule(0.16, 0.36, armor, side * 0.18, -0.43, 0.01);
+    plate([[-0.12, 0.15], [0.12, 0.15], [0.1, -0.14], [-0.1, -0.14]], 0.1, armorLight, side * 0.18, -0.43, 0.17, 0.025);
+    sphere(side * 0.18, -0.7, 0.03, 0.145, 0.135, 0.14, joint);
+    capsule(0.125, 0.36, dark, side * 0.18, -0.99, -0.005);
+    plate([[-0.12, 0.19], [0.12, 0.19], [0.1, -0.15], [-0.1, -0.15]], 0.1, armor, side * 0.18, -0.99, 0.14, 0.025);
+    for (let vent = 0; vent < 3; vent++) {
+      add(new THREE.BoxGeometry(0.13, 0.018, 0.012), gold, side * 0.18, -0.92 - vent * 0.055, 0.205);
+    }
+    plate([[-0.17, 0.08], [0.17, 0.08], [0.2, -0.08], [-0.2, -0.08]], 0.35, dark, side * 0.18, -1.28, 0.09, 0.04);
+    add(new THREE.BoxGeometry(0.24, 0.045, 0.035), glow, side * 0.18, -1.27, 0.275);
+  }
+
+  // Fine mechanical seams and rivets across the chest.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      sphere(side * (0.24 + i * 0.035), 0.68 - i * 0.045, 0.263, 0.018, 0.018, 0.012, gold);
+    }
+    add(new THREE.TorusGeometry(0.075, 0.009, 6, 28), gold, side * 0.3, 0.08, 0.22, Math.PI / 2, 0, 0);
+  }
   return group;
 }
-
 function loadModel(url, anchor, kind) {
   const human = kind === 'human';
   const fallbackColor = human ? 0xe89aa4 : 0x43d8ed;
