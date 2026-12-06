@@ -438,7 +438,7 @@ function loadModel(url, anchor, kind) {
   const ensureFallback = (reason) => {
     if (!anchor.userData.model) {
       fallback = human ? createFallbackBrain() : createFallbackRobot();
-      centerAndScale(fallback, human ? 2.3 : 2.4);
+      centerAndScale(fallback, human ? 2.3 : 2.95);
       anchor.add(fallback);
       anchor.userData.model = fallback;
       if (!auraAdded) {
@@ -462,7 +462,7 @@ function loadModel(url, anchor, kind) {
     clearTimeout(fallbackTimer);
     const model = gltf.scene;
     styleLoadedModel(model, human);
-    centerAndScale(model, human ? 2.35 : 2.5);
+    centerAndScale(model, human ? 2.35 : 3.05);
     if (human) {
       model.rotation.y = -0.2;
       model.rotation.x = 0.02;
