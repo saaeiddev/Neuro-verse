@@ -1068,98 +1068,175 @@ function buildNeuron() {
 }
 
 function buildSynapse() {
-  // The synaptic anatomy is a repository-hosted glTF asset, not a third-party CDN model.
+  // Load the detailed, local anatomical cutaway model.
   loadBiologyModel('./assets/chemical-synapse.glb', synapseGroup, 'synapse', 4.35);
 
-  // Chemical messengers diffuse from vesicle release sites across the cleft
-  // and bind to receptor positions on the postsynaptic membrane.
-  const transmitterMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0xffcf78,
-    roughness: 0.28,
-    metalness: 0.0,
-    emissive: 0xb87924,
-    emissiveIntensity: 0.78,
-    clearcoat: 0.72
+  // The animation is attached to the actual release sites, channels and receptor
+  // coordinates in the model rather than drifting through an arbitrary centre line.
+  const vesicleSites = [
+    new THREE.Vector3(-0.27, 0.55, 0.12),
+    new THREE.Vector3(0.08, 0.55, 0.25),
+    new THREE.Vector3(0.36, 0.58, -0.10),
+    new THREE.Vector3(-0.48, 0.59, -0.18)
+  ];
+  const receptorSites = Array.from({ length: 9 }, (_, i) => {
+    const angle = i / 9 * Math.PI * 2 + 0.18;
+    return new THREE.Vector3(Math.cos(angle) * 0.43, -0.055, Math.sin(angle) * 0.36);
   });
-  const transmitterCount = 20;
-  for (let i = 0; i < transmitterCount; i++) {
-    const angle = i * 2.399963229728653;
-    const sourceRadius = 0.16 + (i % 4) * 0.075;
-    const sourceX = Math.cos(angle) * sourceRadius;
-    const sourceZ = Math.sin(angle) * sourceRadius;
-    const targetX = sourceX * 0.58 + Math.cos(angle + 0.8) * 0.11;
-    const targetZ = sourceZ * 0.58 + Math.sin(angle + 0.8) * 0.11;
+
+  // Calcium ions enter through the nine voltage-gated channels in the presynaptic
+  // membrane. Each ion is a small molecular marker with a faint hydrated halo.
+  const calciumMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0x9bdff3,
+    roughness: 0.2,
+    metalness: 0.02,
+    emissive: 0x247fa7,
+    emissiveIntensity: 0.62,
+    clearcoat: 0.85
+  });
+  const calciumHaloMaterial = new THREE.MeshBasicMaterial({
+    color: 0x69cce9,
+    transparent: true,
+    opacity: 0.2,
+    depthWrite: false
+  });
+  for (let i = 0; i < 9; i++) {
+    const angle = i / 9 * Math.PI * 2 + 0.15;
+    const x = Math.cos(angle) * 0.69;
+    const z = Math.sin(angle) * 0.53;
     const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(sourceX, 0.31, sourceZ),
-      new THREE.Vector3(sourceX * 0.82, 0.15, sourceZ * 0.82),
-      new THREE.Vector3((sourceX + targetX) * 0.5, -0.015, (sourceZ + targetZ) * 0.5),
-      new THREE.Vector3(targetX, -0.235, targetZ)
+      new THREE.Vector3(x * 1.05, 0.13, z * 1.05),
+      new THREE.Vector3(x, 0.28, z),
+      new THREE.Vector3(x * 0.96, 0.43, z * 0.96),
+      new THREE.Vector3(x * 0.88, 0.67, z * 0.88)
     ]);
-    const molecule = new THREE.Mesh(
-      new THREE.SphereGeometry(0.024 + (i % 3) * 0.003, 12, 10),
-      transmitterMaterial
-    );
-    molecule.castShadow = true;
+    const ion = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.025, 16, 12), calciumMaterial);
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), calciumHaloMaterial);
+    ion.add(halo, core);
+    ion.traverse((child) => { if (child.isMesh) child.castShadow = true; });
+    synapseGroup.add(ion);
+    synapseCalciumIons.push({
+      mesh: ion,
+      curve,
+      offset: i / 9,
+      speed: 0.052 + (i % 3) * 0.006
+    });
+  }
+
+  // Multi-atom glutamate-like markers leave docked vesicle sites, cross the
+  // extracellular cleft and converge on receptor binding pockets.
+  const transmitterMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0xffc56f,
+    roughness: 0.24,
+    metalness: 0.02,
+    emissive: 0x9e5517,
+    emissiveIntensity: 0.42,
+    clearcoat: 0.8
+  });
+  const transmitterBondMaterial = new THREE.MeshStandardMaterial({
+    color: 0xffe1a4,
+    roughness: 0.3,
+    metalness: 0.02
+  });
+  const transmitterCount = 27;
+  for (let i = 0; i < transmitterCount; i++) {
+    const site = vesicleSites[i % vesicleSites.length];
+    const target = receptorSites[(i * 2 + Math.floor(i / 3)) % receptorSites.length];
+    const source = site.clone().add(new THREE.Vector3(
+      Math.sin(i * 1.71) * 0.045,
+      -0.055 - (i % 3) * 0.018,
+      Math.cos(i * 1.29) * 0.045
+    ));
+    const controlA = source.clone().lerp(target, 0.34);
+    controlA.y -= 0.10;
+    controlA.x += Math.sin(i * 2.13) * 0.045;
+    const controlB = source.clone().lerp(target, 0.72);
+    controlB.y += 0.035;
+    controlB.z += Math.cos(i * 1.37) * 0.035;
+    const curve = new THREE.CatmullRomCurve3([source, controlA, controlB, target]);
+
+    const molecule = new THREE.Group();
+    const atomPositions = [
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0.026, 0.015, 0.004),
+      new THREE.Vector3(-0.019, 0.012, 0.021),
+      new THREE.Vector3(-0.012, -0.021, -0.014)
+    ];
+    atomPositions.forEach((position, atomIndex) => {
+      const atom = new THREE.Mesh(
+        new THREE.SphereGeometry(atomIndex === 0 ? 0.022 : 0.014, 10, 8),
+        transmitterMaterial
+      );
+      atom.position.copy(position);
+      atom.castShadow = true;
+      molecule.add(atom);
+      if (atomIndex > 0) {
+        const bond = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.0045, 0.0045, position.length(), 6, 1),
+          transmitterBondMaterial
+        );
+        bond.position.copy(position).multiplyScalar(0.5);
+        bond.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), position.clone().normalize());
+        molecule.add(bond);
+      }
+    });
     synapseGroup.add(molecule);
     synapseTransmitters.push({
       mesh: molecule,
       curve,
       offset: i / transmitterCount,
-      speed: 0.105 + (i % 4) * 0.009
+      speed: 0.074 + (i % 5) * 0.006
     });
   }
 
-  // Calcium ions approach the presynaptic active zone before vesicle release.
-  const calciumMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0x85d7f0,
+  // A postsynaptic electrical response propagates into the spine neck after
+  // transmitter binding. Pulses follow the centre of the dendritic neck.
+  const responseMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0x92f4e8,
     roughness: 0.22,
-    metalness: 0.0,
-    emissive: 0x247fa7,
-    emissiveIntensity: 0.82
+    metalness: 0.02,
+    emissive: 0x2a9f9b,
+    emissiveIntensity: 0.78,
+    transparent: true,
+    opacity: 0.92
   });
-  for (let i = 0; i < 8; i++) {
-    const angle = i / 8 * Math.PI * 2;
-    const x = Math.cos(angle) * 0.58;
-    const z = Math.sin(angle) * 0.58;
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(x * 1.24, 0.66 + (i % 2) * 0.08, z * 1.24),
-      new THREE.Vector3(x * 1.12, 0.48, z * 1.12),
-      new THREE.Vector3(x, 0.33, z)
-    ]);
-    const ion = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), calciumMaterial);
-    synapseGroup.add(ion);
-    synapseCalciumIons.push({ mesh: ion, curve, offset: i / 8, speed: 0.055 + (i % 3) * 0.008 });
-  }
-
-  // Small response pulses travel down the postsynaptic dendritic neck.
-  const responseMaterial = new THREE.MeshBasicMaterial({ color: 0x9bf4eb, transparent: true, opacity: 0.88 });
   const responseCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.09, -0.34, 0.08),
-    new THREE.Vector3(-0.04, -0.82, 0.05),
-    new THREE.Vector3(0.06, -1.34, 0.02),
-    new THREE.Vector3(0.0, -1.95, 0.0)
+    new THREE.Vector3(0.12, -0.36, 0.02),
+    new THREE.Vector3(0.10, -0.88, 0.01),
+    new THREE.Vector3(0.11, -1.42, 0.0),
+    new THREE.Vector3(0.15, -1.94, -0.02),
+    new THREE.Vector3(0.16, -2.18, -0.04)
   ]);
-  for (let i = 0; i < 4; i++) {
-    const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.033, 12, 10), responseMaterial);
+  for (let i = 0; i < 5; i++) {
+    const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.031, 14, 12), responseMaterial);
     synapseGroup.add(pulse);
-    synapsePostsynapticPulses.push({ mesh: pulse, curve: responseCurve, offset: i / 4, speed: 0.085 });
+    synapsePostsynapticPulses.push({
+      mesh: pulse,
+      curve: responseCurve,
+      offset: i / 5,
+      speed: 0.072
+    });
   }
 
-  // A subtle halo around each receptor shows when neurotransmitter binding occurs.
-  for (let i = 0; i < 10; i++) {
-    const angle = i / 10 * Math.PI * 2 + 0.18;
-    const radius = i < 6 ? 0.57 : 0.34;
+  // Nine receptor-local activity rings replace the previous ten off-target rings.
+  const receptorRingMaterial = new THREE.MeshBasicMaterial({
+    color: 0x83eff0,
+    transparent: true,
+    opacity: 0.15,
+    depthWrite: false
+  });
+  receptorSites.forEach((site, i) => {
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.075, 0.005, 6, 32),
-      new THREE.MeshBasicMaterial({ color: 0x83eff0, transparent: true, opacity: 0.12 })
+      new THREE.TorusGeometry(0.085, 0.0055, 8, 36),
+      receptorRingMaterial.clone()
     );
+    ring.position.set(site.x, -0.005, site.z);
     ring.rotation.x = Math.PI / 2;
-    ring.position.set(Math.cos(angle) * radius, -0.28, Math.sin(angle) * radius);
     synapseGroup.add(ring);
     synapseResponseRings.push({ mesh: ring, phase: i * 0.57 });
-  }
+  });
 }
-
 const BRAIN_REGION_INFO = [
   { key: 'frontal', label: 'FRONTAL LOBE', color: 0xe5a080, point: [-0.42, 0.12, 0.78], labelPoint: [-0.88, 0.42, 1.18] },
   { key: 'parietal', label: 'PARIETAL LOBE', color: 0xb88bb0, point: [-0.42, 0.78, -0.06], labelPoint: [-0.72, 1.08, -0.02] },
