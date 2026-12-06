@@ -2722,7 +2722,14 @@ function setDetailTab(kind, tab) {
       camera.position.set(0, 0.18, 6.6);
       controls.target.set(0, 0, 0);
     }
-    attentionGroup.scale.setScalar(window.innerWidth < 600 ? 0.48 : 1);
+    const compactAI = window.innerWidth < 600;
+    attentionGroup.scale.setScalar(compactAI ? 0.48 : 1);
+    architectureGroup.scale.setScalar(compactAI ? 0.48 : 1);
+    generationGroup.scale.setScalar(compactAI ? 0.48 : 1);
+    if (tab === 'architecture' || tab === 'generation') {
+      camera.position.set(0, 0.18, compactAI ? 8.7 : 6.6);
+      controls.target.set(0, 0, 0);
+    }
     controls.update();
   }
   const content = (isHuman ? humanContent : aiContent)[tab];
@@ -2988,6 +2995,12 @@ function resize() {
   }
   if (currentExperience === 'ai' && currentTab === 'attention') {
     attentionGroup.scale.setScalar(mobile ? 0.48 : 1);
+  }
+  if (currentExperience === 'ai' && (currentTab === 'architecture' || currentTab === 'generation')) {
+    architectureGroup.scale.setScalar(mobile ? 0.48 : 1);
+    generationGroup.scale.setScalar(mobile ? 0.48 : 1);
+    camera.position.z = mobile ? 8.7 : 6.6;
+    controls.target.set(0, 0, 0);
   }
   if (currentExperience === 'ai' && currentTab === 'perceptron') {
     perceptronGroup.scale.setScalar(mobile ? 0.52 : 0.88);
