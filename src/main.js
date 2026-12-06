@@ -5,7 +5,6 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 const BRAIN_URL = 'https://cdn.mint.gg/owned-artifacts/3d9baedfa0048146c5822d10afe9e1b92935e15fc7d230970c889ad32eab848c';
 const ROBOT_URL = 'https://cdn.mint.gg/owned-artifacts/b4ab9f4643bda78af34c9c62b9328febdd12e7d24cbd20bfb492ee39d5704929';
-const SYNAPSE_MODEL_URL = 'https://d2ol7oe51mr4n9.cloudfront.net/user_3L2HUTTUyimZBVRyuJqmU0G0PBs/aca87fb8-7111-485a-ac44-15de1b01c297.glb';
 
 const canvas = document.getElementById('world');
 const app = document.getElementById('app');
@@ -537,7 +536,10 @@ detailStage.add(humanDetail);
 
 const neuronPulseMeshes = [];
 const aiFlowCurves = [];
-const synapseVesicles = [];
+const synapseTransmitters = [];
+const synapseCalciumIons = [];
+const synapsePostsynapticPulses = [];
+const synapseResponseRings = [];
 const attentionTokens = [];
 const attentionPickMeshes = [];
 const attentionArcMeshes = [];
@@ -548,12 +550,6 @@ const attentionHeadRings = [];
 let attentionQueryIndex = 2;
 let pendingAttentionPick = null;
 let attentionPointerStart = null;
-let synapseTransmissionCurve = new THREE.CatmullRomCurve3([
-  new THREE.Vector3(-0.02, 0.92, 0.08),
-  new THREE.Vector3(0.02, 0.38, 0.12),
-  new THREE.Vector3(-0.01, -0.2, 0.1),
-  new THREE.Vector3(0.03, -0.92, 0.08)
-]);
 let neuronAxonCurve = new THREE.CatmullRomCurve3([
   new THREE.Vector3(-0.35, -0.02, 0.02),
   new THREE.Vector3(0.35, -0.12, 0.08),
@@ -632,7 +628,9 @@ function loadBiologyModel(url, targetGroup, kind, targetSize) {
       child.receiveShadow = true;
       if (child.material) {
         child.material.side = THREE.DoubleSide;
-        if ('roughness' in child.material) child.material.roughness = kind === 'neuron' ? 0.64 : 0.43;
+        if ('roughness' in child.material) child.material.roughness = kind === 'neuron'
+          ? 0.64
+          : (kind === 'synapse' ? Math.max(child.material.roughness || 0.45, 0.4) : 0.43);
         if ('metalness' in child.material) child.material.metalness = 0.02;
         child.material.needsUpdate = true;
       }
@@ -641,21 +639,23 @@ function loadBiologyModel(url, targetGroup, kind, targetSize) {
     targetGroup.userData.model = model;
     settled = true;
 
-    const frame = new THREE.Mesh(
-      new THREE.TorusGeometry(kind === 'neuron' ? 1.85 : 1.58, 0.004, 6, 160),
-      new THREE.MeshBasicMaterial({
-        color: kind === 'neuron' ? 0xefa6b2 : 0x70dce7,
-        transparent: true,
-        opacity: 0.2
-      })
-    );
-    frame.rotation.x = Math.PI / 2.15;
-    frame.position.z = -0.42;
-    targetGroup.add(frame);
-    animated.push((t) => {
-      frame.rotation.z = Math.sin(t * 0.12) * 0.05;
-      frame.material.opacity = 0.15 + (Math.sin(t * 0.6) + 1) * 0.035;
-    });
+    if (kind !== 'synapse') {
+      const frame = new THREE.Mesh(
+        new THREE.TorusGeometry(kind === 'neuron' ? 1.85 : 1.58, 0.004, 6, 160),
+        new THREE.MeshBasicMaterial({
+          color: kind === 'neuron' ? 0xefa6b2 : 0x70dce7,
+          transparent: true,
+          opacity: 0.2
+        })
+      );
+      frame.rotation.x = Math.PI / 2.15;
+      frame.position.z = -0.42;
+      targetGroup.add(frame);
+      animated.push((t) => {
+        frame.rotation.z = Math.sin(t * 0.12) * 0.05;
+        frame.material.opacity = 0.15 + (Math.sin(t * 0.6) + 1) * 0.035;
+      });
+    }
   }, undefined, (error) => fail(error?.message || 'GLB download failed'));
 }
 
@@ -1068,29 +1068,96 @@ function buildNeuron() {
 }
 
 function buildSynapse() {
-  // Multi-part synaptic junction GLB: membranes, vesicles and receptor structures are real model meshes.
-  loadBiologyModel(SYNAPSE_MODEL_URL, synapseGroup, 'synapse', 3.45);
+  // The synaptic anatomy is a repository-hosted glTF asset, not a third-party CDN model.
+  loadBiologyModel('./assets/chemical-synapse.glb', synapseGroup, 'synapse', 4.35);
 
-  const moleculeMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0xffd69a,
-    roughness: 0.24,
-    metalness: 0.06,
-    emissive: 0x9a5d24,
-    emissiveIntensity: 0.48,
-    clearcoat: 0.9
+  // Chemical messengers diffuse from vesicle release sites across the cleft
+  // and bind to receptor positions on the postsynaptic membrane.
+  const transmitterMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0xffcf78,
+    roughness: 0.28,
+    metalness: 0.0,
+    emissive: 0xb87924,
+    emissiveIntensity: 0.78,
+    clearcoat: 0.72
+  });
+  const transmitterCount = 20;
+  for (let i = 0; i < transmitterCount; i++) {
+    const angle = i * 2.399963229728653;
+    const sourceRadius = 0.16 + (i % 4) * 0.075;
+    const sourceX = Math.cos(angle) * sourceRadius;
+    const sourceZ = Math.sin(angle) * sourceRadius;
+    const targetX = sourceX * 0.58 + Math.cos(angle + 0.8) * 0.11;
+    const targetZ = sourceZ * 0.58 + Math.sin(angle + 0.8) * 0.11;
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(sourceX, 0.31, sourceZ),
+      new THREE.Vector3(sourceX * 0.82, 0.15, sourceZ * 0.82),
+      new THREE.Vector3((sourceX + targetX) * 0.5, -0.015, (sourceZ + targetZ) * 0.5),
+      new THREE.Vector3(targetX, -0.235, targetZ)
+    ]);
+    const molecule = new THREE.Mesh(
+      new THREE.SphereGeometry(0.024 + (i % 3) * 0.003, 12, 10),
+      transmitterMaterial
+    );
+    molecule.castShadow = true;
+    synapseGroup.add(molecule);
+    synapseTransmitters.push({
+      mesh: molecule,
+      curve,
+      offset: i / transmitterCount,
+      speed: 0.105 + (i % 4) * 0.009
+    });
+  }
+
+  // Calcium ions approach the presynaptic active zone before vesicle release.
+  const calciumMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0x85d7f0,
+    roughness: 0.22,
+    metalness: 0.0,
+    emissive: 0x247fa7,
+    emissiveIntensity: 0.82
   });
   for (let i = 0; i < 8; i++) {
-    const molecule = new THREE.Mesh(new THREE.OctahedronGeometry(0.027 + (i % 3) * 0.006, 1), moleculeMaterial);
-    molecule.rotation.set(i * 0.5, i * 0.8, i * 0.25);
-    synapseGroup.add(molecule);
-    synapseVesicles.push(molecule);
+    const angle = i / 8 * Math.PI * 2;
+    const x = Math.cos(angle) * 0.58;
+    const z = Math.sin(angle) * 0.58;
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x * 1.24, 0.66 + (i % 2) * 0.08, z * 1.24),
+      new THREE.Vector3(x * 1.12, 0.48, z * 1.12),
+      new THREE.Vector3(x, 0.33, z)
+    ]);
+    const ion = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), calciumMaterial);
+    synapseGroup.add(ion);
+    synapseCalciumIons.push({ mesh: ion, curve, offset: i / 8, speed: 0.055 + (i % 3) * 0.008 });
   }
-  const cleftAxis = new THREE.Mesh(
-    new THREE.TubeGeometry(synapseTransmissionCurve, 60, 0.004, 5, false),
-    new THREE.MeshBasicMaterial({ color: 0x72e7f2, transparent: true, opacity: 0.24 })
-  );
-  cleftAxis.position.z = 0.18;
-  synapseGroup.add(cleftAxis);
+
+  // Small response pulses travel down the postsynaptic dendritic neck.
+  const responseMaterial = new THREE.MeshBasicMaterial({ color: 0x9bf4eb, transparent: true, opacity: 0.88 });
+  const responseCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.09, -0.34, 0.08),
+    new THREE.Vector3(-0.04, -0.82, 0.05),
+    new THREE.Vector3(0.06, -1.34, 0.02),
+    new THREE.Vector3(0.0, -1.95, 0.0)
+  ]);
+  for (let i = 0; i < 4; i++) {
+    const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.033, 12, 10), responseMaterial);
+    synapseGroup.add(pulse);
+    synapsePostsynapticPulses.push({ mesh: pulse, curve: responseCurve, offset: i / 4, speed: 0.085 });
+  }
+
+  // A subtle halo around each receptor shows when neurotransmitter binding occurs.
+  for (let i = 0; i < 10; i++) {
+    const angle = i / 10 * Math.PI * 2 + 0.18;
+    const radius = i < 6 ? 0.57 : 0.34;
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.075, 0.005, 6, 32),
+      new THREE.MeshBasicMaterial({ color: 0x83eff0, transparent: true, opacity: 0.12 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(Math.cos(angle) * radius, -0.28, Math.sin(angle) * radius);
+    synapseGroup.add(ring);
+    synapseResponseRings.push({ mesh: ring, phase: i * 0.57 });
+  }
 }
 
 const BRAIN_REGION_INFO = [
@@ -2038,8 +2105,8 @@ const humanContent = {
   synapse: {
     kicker: 'BIOLOGICAL INTELLIGENCE / 002',
     title: 'The synaptic <em>junction.</em>',
-    description: 'Enter the microscopic connection where one neuron releases chemical messengers and another receives them.',
-    note: 'Synaptic vesicles release neurotransmitters into the cleft; receptors on the postsynaptic membrane convert the chemical message into a new signal.',
+    description: 'Follow a chemical signal from the presynaptic axon terminal to the postsynaptic dendrite: vesicles release neurotransmitters, which diffuse across the cleft and bind to receptors.',
+    note: 'An arriving action potential opens voltage-gated calcium channels. Calcium helps trigger vesicle fusion; neurotransmitters cross the synaptic cleft and bind postsynaptic receptors, initiating a new response.',
     number: '002'
   },
   regions: {
@@ -2089,6 +2156,7 @@ function setDetailTab(kind, tab) {
   if (isHuman) {
     neuronGroup.visible = tab === 'neuron';
     synapseGroup.visible = tab === 'synapse';
+    synapseGroup.scale.setScalar(window.innerWidth < 600 ? 0.62 : 0.9);
     regionsGroup.visible = tab === 'regions';
     if (tab === 'regions') attachRegionBrain();
   } else {
@@ -2128,19 +2196,22 @@ function setDetailTab(kind, tab) {
   document.getElementById('detailIndex').textContent = isHuman ? '01' : '02';
   const detailLegend = document.getElementById('detailLegend');
   detailLegend.classList.toggle('is-regions', isHuman && tab === 'regions');
+  detailLegend.classList.toggle('is-synapse', isHuman && tab === 'synapse');
   detailLegend.innerHTML = isHuman && tab === 'regions'
     ? BRAIN_REGION_INFO.map((region) => '<span><i class="legend-dot" style="background:#' + region.color.toString(16).padStart(6, '0') + '"></i> ' + region.label.replace(' LOBE', '') + '</span>').join('')
-    : (isHuman
-      ? '<span><i class="legend-dot legend-dot--warm"></i> BIOLOGICAL SIGNAL</span><span><i class="legend-dot legend-dot--cool"></i> NEURAL ACTIVITY</span>'
-      : (tab === 'attention'
+    : (isHuman && tab === 'synapse'
+      ? '<span><i class="legend-dot" style="background:#e5a5a0"></i> PRESYNAPTIC BOUTON</span><span><i class="legend-dot" style="background:#ffcf78"></i> NEUROTRANSMITTERS</span><span><i class="legend-dot" style="background:#a99acb"></i> SYNAPTIC CLEFT</span><span><i class="legend-dot" style="background:#83eff0"></i> POSTSYNAPTIC RECEPTORS</span>'
+      : (isHuman
+        ? '<span><i class="legend-dot legend-dot--warm"></i> BIOLOGICAL SIGNAL</span><span><i class="legend-dot legend-dot--cool"></i> NEURAL ACTIVITY</span>'
+        : (tab === 'attention'
         ? '<span><i class="legend-dot legend-dot--cool"></i> ATTENTION WEIGHTS</span><span><i class="legend-dot legend-dot--warm"></i> MULTI-HEAD FLOW</span>'
         : (tab === 'perceptron'
           ? '<span><i class="legend-dot legend-dot--cool"></i> INPUT SIGNALS</span><span><i class="legend-dot legend-dot--warm"></i> WEIGHTED OUTPUT</span>'
-          : '<span><i class="legend-dot legend-dot--cool"></i> DATA FLOW</span><span><i class="legend-dot legend-dot--warm"></i> MODEL WEIGHTS</span>')));
+          : '<span><i class="legend-dot legend-dot--cool"></i> DATA FLOW</span><span><i class="legend-dot legend-dot--warm"></i> MODEL WEIGHTS</span>'))));
   const credit = document.getElementById('detailCredit');
   if (credit) {
     if (isHuman && tab === 'neuron') credit.innerHTML = 'MORPHOLOGY: <a href="https://neuromorpho.org/neuron_info.jsp?neuron_name=Fig-7" target="_blank" rel="noreferrer">NeuroMorpho.Org · NMO_10170 · CC BY 4.0</a> · Ranjan &amp; Mallick (2010)';
-    else if (isHuman && tab === 'synapse') credit.innerHTML = '3D MODEL: <a href="https://www.innerscene.com/tools/library/3d-parts/enlarged-synapse-model-49ebf432" target="_blank" rel="noreferrer">Enlarged synapse model · CC0</a>';
+    else if (isHuman && tab === 'synapse') credit.textContent = 'CHEMICAL SYNAPSE · ORIGINAL GLB MODEL STORED IN THIS REPOSITORY';
     else if (!isHuman && tab === 'perceptron') credit.textContent = 'SINGLE ARTIFICIAL NEURON · LIVE INPUTS, WEIGHTS & ACTIVATION';
     else if (!isHuman && tab === 'attention') credit.textContent = 'INTERACTIVE TRANSFORMER SELF-ATTENTION EXPLORER · SELECT A TOKEN';
     else credit.textContent = '';
@@ -2432,11 +2503,26 @@ function animate() {
     pulse.position.copy(neuronAxonCurve.getPointAt(u));
     pulse.scale.setScalar(0.8 + (Math.sin(t * 8 + i) + 1) * 0.17);
   });
-  synapseVesicles.forEach((v, i) => {
-    const phase = (t * 0.11 + i / synapseVesicles.length) % 1;
-    v.position.copy(synapseTransmissionCurve.getPointAt(phase));
-    v.rotation.x += delta * 0.7;
-    v.rotation.y += delta * 0.5;
+  synapseTransmitters.forEach((item) => {
+    const phase = (t * item.speed + item.offset) % 1;
+    item.mesh.position.copy(item.curve.getPointAt(phase));
+    const swell = Math.sin(phase * Math.PI);
+    item.mesh.scale.setScalar(0.72 + Math.max(0, swell) * 0.48);
+  });
+  synapseCalciumIons.forEach((item) => {
+    const phase = (t * item.speed + item.offset) % 1;
+    item.mesh.position.copy(item.curve.getPointAt(phase));
+    item.mesh.scale.setScalar(0.7 + Math.sin(phase * Math.PI) * 0.38);
+  });
+  synapsePostsynapticPulses.forEach((item) => {
+    const phase = (t * item.speed + item.offset) % 1;
+    item.mesh.position.copy(item.curve.getPointAt(phase));
+    item.mesh.scale.setScalar(0.8 + Math.sin(phase * Math.PI) * 0.5);
+  });
+  synapseResponseRings.forEach((item) => {
+    const activity = (Math.sin(t * 2.2 + item.phase) + 1) * 0.5;
+    item.mesh.material.opacity = 0.08 + activity * 0.3;
+    item.mesh.scale.setScalar(0.88 + activity * 0.34);
   });
   attentionParticles.forEach((item) => {
     item.mesh.position.copy(item.curve.getPointAt((t * item.speed + item.offset) % 1));
