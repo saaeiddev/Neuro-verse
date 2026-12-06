@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 const BRAIN_URL = 'https://cdn.mint.gg/owned-artifacts/3d9baedfa0048146c5822d10afe9e1b92935e15fc7d230970c889ad32eab848c';
-const ROBOT_URL = 'https://cdn.mint.gg/owned-artifacts/6d7df22600d8699c5498419ded3afe9d9590e64a450b80cfbb74620490ef23ab';
+const ROBOT_URL = 'https://cdn.mint.gg/owned-artifacts/b4ab9f4643bda78af34c9c62b9328febdd12e7d24cbd20bfb492ee39d5704929';
 const SYNAPSE_MODEL_URL = 'https://d2ol7oe51mr4n9.cloudfront.net/user_3L2HUTTUyimZBVRyuJqmU0G0PBs/aca87fb8-7111-485a-ac44-15de1b01c297.glb';
 
 const canvas = document.getElementById('world');
@@ -350,122 +350,82 @@ function createFallbackBrain() {
 
 function createFallbackRobot() {
   const group = new THREE.Group();
-  const armor = new THREE.MeshPhysicalMaterial({
-    color: 0x328eae, metalness: 0.78, roughness: 0.23,
-    clearcoat: 0.9, clearcoatRoughness: 0.2
+  const shell = new THREE.MeshPhysicalMaterial({
+    color: 0x7dabbc, metalness: 0.72, roughness: 0.24,
+    clearcoat: 0.92, clearcoatRoughness: 0.16
   });
-  const armorLight = new THREE.MeshPhysicalMaterial({
-    color: 0x8ac9d9, metalness: 0.72, roughness: 0.2,
-    clearcoat: 1
+  const pearl = new THREE.MeshPhysicalMaterial({
+    color: 0xc2e0e7, metalness: 0.42, roughness: 0.2,
+    clearcoat: 1, clearcoatRoughness: 0.12
   });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x142738, metalness: 0.82, roughness: 0.3 });
-  const joint = new THREE.MeshStandardMaterial({ color: 0x263e50, metalness: 0.9, roughness: 0.24 });
-  const glow = new THREE.MeshStandardMaterial({
-    color: 0x8af5ff, metalness: 0.22, roughness: 0.16,
-    emissive: 0x22d6ee, emissiveIntensity: 1.6
+  const dark = new THREE.MeshStandardMaterial({ color: 0x102535, metalness: 0.86, roughness: 0.25 });
+  const joint = new THREE.MeshStandardMaterial({ color: 0x344c5c, metalness: 0.92, roughness: 0.2 });
+  const cyan = new THREE.MeshStandardMaterial({
+    color: 0x8ff7ff, metalness: 0.2, roughness: 0.14,
+    emissive: 0x16cde5, emissiveIntensity: 1.7
   });
-  const gold = new THREE.MeshStandardMaterial({ color: 0xd5a66c, metalness: 0.84, roughness: 0.24 });
-  const add = (geometry, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = group) => {
+  const gold = new THREE.MeshStandardMaterial({ color: 0xd8b17c, metalness: 0.86, roughness: 0.22 });
+
+  const add = (geometry, mat, position, rotation = [0, 0, 0]) => {
     const mesh = new THREE.Mesh(geometry, mat);
-    mesh.position.set(x, y, z);
-    mesh.rotation.set(rx, ry, rz);
+    mesh.position.set(position[0], position[1], position[2]);
+    mesh.rotation.set(rotation[0], rotation[1], rotation[2]);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    parent.add(mesh);
+    group.add(mesh);
     return mesh;
   };
-  const plate = (points, depth, mat, x, y, z, bevel = 0.035) => {
+  const makePlate = (points, depth, mat, position, bevel = 0.025) => {
     const shape = new THREE.Shape();
     shape.moveTo(points[0][0], points[0][1]);
-    for (let i = 1; i < points.length; i++) shape.lineTo(points[i][0], points[i][1]);
+    points.slice(1).forEach(([x, y]) => shape.lineTo(x, y));
     shape.closePath();
     const geometry = new THREE.ExtrudeGeometry(shape, {
-      depth, bevelEnabled: true, bevelSegments: 3, steps: 1,
-      bevelSize: bevel, bevelThickness: bevel, curveSegments: 6
+      depth, bevelEnabled: true, bevelSegments: 3,
+      bevelSize: bevel, bevelThickness: bevel, curveSegments: 8
     });
     geometry.translate(0, 0, -depth / 2);
-    return add(geometry, mat, x, y, z);
-  };
-  const capsule = (radius, length, mat, x, y, z, rz = 0) =>
-    add(new THREE.CapsuleGeometry(radius, length, 5, 16), mat, x, y, z, 0, 0, rz);
-  const sphere = (x, y, z, sx, sy, sz, mat) => {
-    const mesh = add(new THREE.SphereGeometry(1, 32, 24), mat, x, y, z);
-    mesh.scale.set(sx, sy, sz);
-    return mesh;
+    return add(geometry, mat, position);
   };
 
-  // Backpack and compact twin energy thrusters.
-  plate([[-0.24, 0.28], [0.24, 0.28], [0.2, -0.35], [-0.2, -0.35]], 0.22, dark, 0, 0.46, -0.24, 0.045);
-  for (const x of [-0.13, 0.13]) {
-    const thruster = add(new THREE.CylinderGeometry(0.075, 0.11, 0.47, 20), armorLight, x, 0.35, -0.34);
-    thruster.rotation.x = Math.PI / 2;
-    add(new THREE.TorusGeometry(0.083, 0.012, 8, 24), gold, x, 0.35, -0.1, Math.PI / 2, 0, 0);
-    sphere(x, 0.12, -0.35, 0.07, 0.07, 0.07, glow);
-  }
+  // Rounded cranial shell and layered forehead armour.
+  const cranium = add(new THREE.SphereGeometry(0.66, 52, 40), shell, [0, 0.43, -0.02]);
+  cranium.scale.set(0.82, 1.0, 0.72);
+  makePlate(
+    [[-0.42, 0.57], [-0.31, 0.82], [0.31, 0.82], [0.42, 0.57], [0.33, 0.17], [0, 0.04], [-0.33, 0.17]],
+    0.14, pearl, [0, 0.12, 0.46], 0.045
+  );
 
-  // Pelvis and central torso assembled from shaped armor plates.
-  plate([[-0.34, 0.32], [0.34, 0.32], [0.43, 0.02], [0.29, -0.39], [-0.29, -0.39], [-0.43, 0.02]], 0.34, armor, 0, 0.5, 0, 0.055);
-  plate([[-0.3, 0.25], [0.3, 0.25], [0.24, -0.03], [0.18, -0.22], [-0.18, -0.22], [-0.24, -0.03]], 0.09, armorLight, 0, 0.53, 0.2, 0.035);
-  plate([[-0.17, 0.1], [0.17, 0.1], [0.13, -0.12], [-0.13, -0.12]], 0.08, dark, 0, 0.52, 0.28, 0.025);
-  sphere(0, 0.52, 0.34, 0.105, 0.105, 0.045, glow);
-  add(new THREE.TorusGeometry(0.15, 0.017, 8, 48), gold, 0, 0.52, 0.34);
-  for (let i = 0; i < 3; i++) {
-    add(new THREE.BoxGeometry(0.045, 0.19, 0.018), dark, (i - 1) * 0.09, 0.17, 0.252, 0, 0, -0.18);
-  }
-
-  // Neck and articulated helmet.
-  capsule(0.105, 0.13, joint, 0, 0.98, 0);
-  sphere(0, 1.28, 0, 0.265, 0.255, 0.235, armor);
-  sphere(0, 1.3, 0.16, 0.225, 0.17, 0.11, armorLight);
-  add(new THREE.CapsuleGeometry(0.075, 0.27, 4, 16), dark, 0, 1.29, 0.253, 0, 0, Math.PI / 2);
-  add(new THREE.CapsuleGeometry(0.025, 0.18, 3, 10), glow, 0, 1.29, 0.283, 0, 0, Math.PI / 2);
+  // Dark optical visor with two luminous sensor lenses.
+  add(new THREE.BoxGeometry(0.66, 0.17, 0.075), dark, [0, 0.56, 0.575]);
   for (const side of [-1, 1]) {
-    plate([[0, 0.1], [0.11, 0.05], [0.09, -0.12], [0, -0.17]], 0.1, armorLight, side * 0.25, 1.3, 0, 0.02);
-    add(new THREE.ConeGeometry(0.055, 0.22, 6), gold, side * 0.19, 1.53, -0.02, 0, 0, side * 0.18);
-    sphere(side * 0.27, 1.29, 0.03, 0.06, 0.09, 0.08, glow);
+    const eyeHousing = add(new THREE.TorusGeometry(0.092, 0.017, 10, 40), gold, [side * 0.17, 0.56, 0.628], [0, 0, Math.PI / 2]);
+    eyeHousing.scale.set(0.88, 1.12, 1);
+    add(new THREE.SphereGeometry(0.062, 28, 22), cyan, [side * 0.17, 0.56, 0.622]);
+    add(new THREE.SphereGeometry(0.19, 28, 20), joint, [side * 0.49, 0.42, 0.02], [0, 0, Math.PI / 2]);
+    add(new THREE.CylinderGeometry(0.19, 0.19, 0.075, 40), shell, [side * 0.52, 0.42, 0.02], [0, 0, Math.PI / 2]);
+    add(new THREE.TorusGeometry(0.14, 0.01, 7, 40), cyan, [side * 0.565, 0.42, 0.02], [0, Math.PI / 2, 0]);
   }
 
-  // Shoulder shells, upper arms, elbow bearings and plated forearms.
-  for (const side of [-1, 1]) {
-    const shoulder = sphere(side * 0.48, 0.72, 0, 0.24, 0.23, 0.24, armorLight);
-    shoulder.rotation.z = side * -0.16;
-    plate([[0, 0.15], [0.2, 0.1], [0.18, -0.13], [0, -0.18], [-0.13, -0.04]], 0.09, armor, side * 0.49, 0.73, 0.19, 0.025);
-    capsule(0.115, 0.28, joint, side * 0.57, 0.4, 0);
-    capsule(0.13, 0.34, armor, side * 0.59, 0.34, 0.02, side * 0.09);
-    sphere(side * 0.61, 0.13, 0.02, 0.13, 0.13, 0.13, joint);
-    capsule(0.105, 0.32, armorLight, side * 0.62, -0.11, 0.06, side * -0.06);
-    plate([[-0.11, 0.13], [0.11, 0.13], [0.09, -0.13], [-0.09, -0.13]], 0.08, armor, side * 0.62, -0.1, 0.16, 0.02);
-    sphere(side * 0.62, -0.36, 0.06, 0.125, 0.12, 0.13, joint);
-    for (let finger = 0; finger < 3; finger++) {
-      capsule(0.027, 0.09, armorLight, side * (0.56 + finger * 0.055), -0.49, 0.1);
-    }
-    capsule(0.03, 0.075, gold, side * 0.49, -0.4, 0.13, side * 0.65);
+  // Lower jaw: a tapered face shield with mechanical vent slots.
+  makePlate(
+    [[-0.31, 0.22], [-0.24, -0.12], [-0.12, -0.25], [0.12, -0.25], [0.24, -0.12], [0.31, 0.22], [0.18, 0.29], [-0.18, 0.29]],
+    0.13, shell, [0, 0.05, 0.48], 0.035
+  );
+  for (let i = 0; i < 5; i++) {
+    add(new THREE.BoxGeometry(0.075, 0.014, 0.014), cyan, [(i - 2) * 0.09, -0.055, 0.56]);
   }
+  add(new THREE.TorusGeometry(0.035, 0.009, 7, 24), gold, [0, -0.16, 0.57]);
 
-  // Waist, hips and two individually plated legs.
-  plate([[-0.29, 0.13], [0.29, 0.13], [0.35, -0.14], [0.22, -0.28], [-0.22, -0.28], [-0.35, -0.14]], 0.3, dark, 0, -0.02, 0, 0.045);
-  plate([[-0.16, 0.1], [0.16, 0.1], [0.12, -0.09], [-0.12, -0.09]], 0.08, armorLight, 0, -0.04, 0.19, 0.02);
+  // Exposed neck frame, twin pistons, and a compact presentation plinth.
+  add(new THREE.CylinderGeometry(0.23, 0.28, 0.23, 32), joint, [0, -0.24, 0.02]);
   for (const side of [-1, 1]) {
-    capsule(0.14, 0.32, joint, side * 0.17, -0.42, 0);
-    capsule(0.16, 0.36, armor, side * 0.18, -0.43, 0.01);
-    plate([[-0.12, 0.15], [0.12, 0.15], [0.1, -0.14], [-0.1, -0.14]], 0.1, armorLight, side * 0.18, -0.43, 0.17, 0.025);
-    sphere(side * 0.18, -0.7, 0.03, 0.145, 0.135, 0.14, joint);
-    capsule(0.125, 0.36, dark, side * 0.18, -0.99, -0.005);
-    plate([[-0.12, 0.19], [0.12, 0.19], [0.1, -0.15], [-0.1, -0.15]], 0.1, armor, side * 0.18, -0.99, 0.14, 0.025);
-    for (let vent = 0; vent < 3; vent++) {
-      add(new THREE.BoxGeometry(0.13, 0.018, 0.012), gold, side * 0.18, -0.92 - vent * 0.055, 0.205);
-    }
-    plate([[-0.17, 0.08], [0.17, 0.08], [0.2, -0.08], [-0.2, -0.08]], 0.35, dark, side * 0.18, -1.28, 0.09, 0.04);
-    add(new THREE.BoxGeometry(0.24, 0.045, 0.035), glow, side * 0.18, -1.27, 0.275);
+    add(new THREE.CylinderGeometry(0.035, 0.045, 0.55, 16), pearl, [side * 0.2, -0.5, 0.05], [0, 0, side * -0.22]);
+    add(new THREE.CylinderGeometry(0.018, 0.018, 0.58, 12), cyan, [side * 0.27, -0.48, 0.08], [0, 0, side * -0.22]);
+    add(new THREE.CylinderGeometry(0.045, 0.055, 0.35, 18), dark, [side * 0.13, -0.51, -0.12], [0, 0, side * 0.12]);
   }
-
-  // Fine mechanical seams and rivets across the chest.
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 4; i++) {
-      sphere(side * (0.24 + i * 0.035), 0.68 - i * 0.045, 0.263, 0.018, 0.018, 0.012, gold);
-    }
-    add(new THREE.TorusGeometry(0.075, 0.009, 6, 28), gold, side * 0.3, 0.08, 0.22, Math.PI / 2, 0, 0);
-  }
+  add(new THREE.CylinderGeometry(0.5, 0.54, 0.12, 72), dark, [0, -0.88, 0]);
+  add(new THREE.TorusGeometry(0.49, 0.012, 8, 88), cyan, [0, -0.81, 0], [Math.PI / 2, 0, 0]);
   return group;
 }
 function loadModel(url, anchor, kind) {
