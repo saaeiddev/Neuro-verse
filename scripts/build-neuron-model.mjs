@@ -158,12 +158,12 @@ for(const item of dendrites){
   if(spineIndex>=520) break;
   const a=item.segment.start,b=item.segment.end;
   const dir=[b[0]-a[0],b[1]-a[1],b[2]-a[2]], length=Math.hypot(...dir);
-  if(length<0.075 || item.segment.radius>0.035) continue;
+  if(length<0.012 || item.segment.radius>0.04) continue;
   const axis=dir.map(v=>v/length);
   const reference=Math.abs(axis[1])<0.82?[0,1,0]:[1,0,0];
   let side=[axis[1]*reference[2]-axis[2]*reference[1],axis[2]*reference[0]-axis[0]*reference[2],axis[0]*reference[1]-axis[1]*reference[0]];
   side=side.map(v=>v/Math.hypot(...side));
-  const count=Math.min(3,Math.floor(length/0.22));
+  const count=Math.max(1,Math.min(3,1+Math.floor(length/0.06)));
   for(let i=0;i<count && spineIndex<520;i++,spineIndex++){
     const t=(i+0.42)/Math.max(1,count);
     const base=a.map((v,k)=>v+(b[k]-v)*t);
