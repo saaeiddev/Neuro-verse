@@ -2,6 +2,8 @@
 
 **Two minds. One universe.** An interactive Three.js experience exploring biological and artificial intelligence.
 
+![NeuroVerse — an interactive exploration of biological and artificial intelligence](assets/neuroverse-cover.webp)
+
 ## Live website
 https://saaeiddev.github.io/Neuro-verse/
 
