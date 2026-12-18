@@ -3,8 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
-const BRAIN_URL = 'https://cdn.mint.gg/owned-artifacts/3d9baedfa0048146c5822d10afe9e1b92935e15fc7d230970c889ad32eab848c';
-const ROBOT_URL = 'https://cdn.mint.gg/owned-artifacts/b4ab9f4643bda78af34c9c62b9328febdd12e7d24cbd20bfb492ee39d5704929';
+const BRAIN_URL = './assets/anatomical-human-brain.glb';
+const ROBOT_URL = './assets/robot-head-bust.glb';
 
 const canvas = document.getElementById('world');
 const app = document.getElementById('app');
@@ -196,17 +196,13 @@ function centerAndScale(object, targetSize) {
   object.position.sub(center.multiplyScalar(targetSize / maxAxis));
 }
 
-function styleLoadedModel(root, isHuman) {
+function styleLoadedModel(root) {
+  // Preserve the GLB's original PBR materials, texture maps, roughness and metalness.
+  // Only enable scene lighting interactions; do not flatten or recolor the imported asset.
   root.traverse((child) => {
     if (!child.isMesh) return;
     child.castShadow = true;
     child.receiveShadow = true;
-    if (child.material) {
-      child.material.side = THREE.DoubleSide;
-      if ('roughness' in child.material) child.material.roughness = isHuman ? 0.58 : 0.34;
-      if ('metalness' in child.material) child.material.metalness = isHuman ? 0.08 : 0.62;
-      child.material.needsUpdate = true;
-    }
   });
 }
 
@@ -284,183 +280,31 @@ function createBrainHemisphere(side, tissueMaterial, grooveMaterial) {
   return hemisphere;
 }
 
-function createFallbackBrain() {
-  const group = new THREE.Group();
-  const leftTissue = new THREE.MeshPhysicalMaterial({
-    color: 0xd895a3, roughness: 0.53, metalness: 0.015,
-    clearcoat: 0.28, clearcoatRoughness: 0.38, sheen: 0.24,
-    side: THREE.DoubleSide
-  });
-  const rightTissue = leftTissue.clone();
-  rightTissue.color.setHex(0xe5a6ad);
-  const grooveMaterial = new THREE.MeshStandardMaterial({
-    color: 0x985e75, roughness: 0.84, metalness: 0,
-    transparent: true, opacity: 0.36, depthWrite: false
-  });
-
-  // Two anatomically split, irregular cortical hemispheres with visible gyri and sulci.
-  const left = createBrainHemisphere(-1, leftTissue, grooveMaterial);
-  const right = createBrainHemisphere(1, rightTissue, grooveMaterial);
-  group.add(left, right);
-
-  // Cerebellum: smaller folded structure tucked beneath the posterior cortex.
-  const cerebellum = new THREE.Group();
-  cerebellum.position.set(0, -0.43, -0.55);
-  const cerebellumCore = new THREE.Mesh(
-    new THREE.SphereGeometry(0.37, 48, 36),
-    new THREE.MeshPhysicalMaterial({ color: 0xb9768b, roughness: 0.62, clearcoat: 0.18 })
-  );
-  cerebellumCore.scale.set(1.0, 0.7, 0.8);
-  cerebellum.add(cerebellumCore);
-  const foliaMat = new THREE.MeshStandardMaterial({ color: 0x8e596f, roughness: 0.82, transparent: true, opacity: 0.46 });
-  for (let i = 0; i < 9; i++) {
-    const y = -0.2 + i * 0.05;
-    const points = [];
-    for (let s = 0; s <= 28; s++) {
-      const t = s / 28;
-      const x = -0.34 + 0.68 * t;
-      const z = -0.55 * Math.sqrt(Math.max(0.08, 1 - (x / 0.39) ** 2)) - 0.02 * Math.sin(t * 18 + i);
-      points.push(new THREE.Vector3(x, y + 0.025 * Math.sin(t * 12 + i * 0.7), z));
-    }
-    cerebellum.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 38, 0.0065, 5, false), foliaMat));
-  }
-  group.add(cerebellum);
-
-  const stem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.095, 0.13, 0.62, 24, 1),
-    new THREE.MeshStandardMaterial({ color: 0xb77b8e, roughness: 0.58 })
-  );
-  stem.position.set(0, -0.78, -0.31);
-  stem.rotation.x = -0.16;
-  group.add(stem);
-
-  // Soft anatomical midline fissure.
-  const fissurePoints = [];
-  for (let i = 0; i <= 28; i++) {
-    const t = i / 28;
-    fissurePoints.push(new THREE.Vector3(0, 0.5 - t * 0.78, 0.66 - t * 0.22));
-  }
-  group.add(new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(fissurePoints), 34, 0.008, 6, false),
-    new THREE.MeshStandardMaterial({ color: 0x88576c, roughness: 0.92, transparent: true, opacity: 0.45 })
-  ));
-  return group;
-}
-
-function createFallbackRobot() {
-  const group = new THREE.Group();
-  const shell = new THREE.MeshPhysicalMaterial({
-    color: 0x7dabbc, metalness: 0.72, roughness: 0.24,
-    clearcoat: 0.92, clearcoatRoughness: 0.16
-  });
-  const pearl = new THREE.MeshPhysicalMaterial({
-    color: 0xc2e0e7, metalness: 0.42, roughness: 0.2,
-    clearcoat: 1, clearcoatRoughness: 0.12
-  });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x102535, metalness: 0.86, roughness: 0.25 });
-  const joint = new THREE.MeshStandardMaterial({ color: 0x344c5c, metalness: 0.92, roughness: 0.2 });
-  const cyan = new THREE.MeshStandardMaterial({
-    color: 0x8ff7ff, metalness: 0.2, roughness: 0.14,
-    emissive: 0x16cde5, emissiveIntensity: 1.7
-  });
-  const gold = new THREE.MeshStandardMaterial({ color: 0xd8b17c, metalness: 0.86, roughness: 0.22 });
-
-  const add = (geometry, mat, position, rotation = [0, 0, 0]) => {
-    const mesh = new THREE.Mesh(geometry, mat);
-    mesh.position.set(position[0], position[1], position[2]);
-    mesh.rotation.set(rotation[0], rotation[1], rotation[2]);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-    return mesh;
-  };
-  const makePlate = (points, depth, mat, position, bevel = 0.025) => {
-    const shape = new THREE.Shape();
-    shape.moveTo(points[0][0], points[0][1]);
-    points.slice(1).forEach(([x, y]) => shape.lineTo(x, y));
-    shape.closePath();
-    const geometry = new THREE.ExtrudeGeometry(shape, {
-      depth, bevelEnabled: true, bevelSegments: 3,
-      bevelSize: bevel, bevelThickness: bevel, curveSegments: 8
-    });
-    geometry.translate(0, 0, -depth / 2);
-    return add(geometry, mat, position);
-  };
-
-  // Rounded cranial shell and layered forehead armour.
-  const cranium = add(new THREE.SphereGeometry(0.66, 52, 40), shell, [0, 0.43, -0.02]);
-  cranium.scale.set(0.82, 1.0, 0.72);
-  makePlate(
-    [[-0.42, 0.57], [-0.31, 0.82], [0.31, 0.82], [0.42, 0.57], [0.33, 0.17], [0, 0.04], [-0.33, 0.17]],
-    0.14, pearl, [0, 0.12, 0.46], 0.045
-  );
-
-  // Dark optical visor with two luminous sensor lenses.
-  add(new THREE.BoxGeometry(0.66, 0.17, 0.075), dark, [0, 0.56, 0.575]);
-  for (const side of [-1, 1]) {
-    const eyeHousing = add(new THREE.TorusGeometry(0.092, 0.017, 10, 40), gold, [side * 0.17, 0.56, 0.628], [0, 0, Math.PI / 2]);
-    eyeHousing.scale.set(0.88, 1.12, 1);
-    add(new THREE.SphereGeometry(0.062, 28, 22), cyan, [side * 0.17, 0.56, 0.622]);
-    add(new THREE.SphereGeometry(0.19, 28, 20), joint, [side * 0.49, 0.42, 0.02], [0, 0, Math.PI / 2]);
-    add(new THREE.CylinderGeometry(0.19, 0.19, 0.075, 40), shell, [side * 0.52, 0.42, 0.02], [0, 0, Math.PI / 2]);
-    add(new THREE.TorusGeometry(0.14, 0.01, 7, 40), cyan, [side * 0.565, 0.42, 0.02], [0, Math.PI / 2, 0]);
-  }
-
-  // Lower jaw: a tapered face shield with mechanical vent slots.
-  makePlate(
-    [[-0.31, 0.22], [-0.24, -0.12], [-0.12, -0.25], [0.12, -0.25], [0.24, -0.12], [0.31, 0.22], [0.18, 0.29], [-0.18, 0.29]],
-    0.13, shell, [0, 0.05, 0.48], 0.035
-  );
-  for (let i = 0; i < 5; i++) {
-    add(new THREE.BoxGeometry(0.075, 0.014, 0.014), cyan, [(i - 2) * 0.09, -0.055, 0.56]);
-  }
-  add(new THREE.TorusGeometry(0.035, 0.009, 7, 24), gold, [0, -0.16, 0.57]);
-
-  // Exposed neck frame, twin pistons, and a compact presentation plinth.
-  add(new THREE.CylinderGeometry(0.23, 0.28, 0.23, 32), joint, [0, -0.24, 0.02]);
-  for (const side of [-1, 1]) {
-    add(new THREE.CylinderGeometry(0.035, 0.045, 0.55, 16), pearl, [side * 0.2, -0.5, 0.05], [0, 0, side * -0.22]);
-    add(new THREE.CylinderGeometry(0.018, 0.018, 0.58, 12), cyan, [side * 0.27, -0.48, 0.08], [0, 0, side * -0.22]);
-    add(new THREE.CylinderGeometry(0.045, 0.055, 0.35, 18), dark, [side * 0.13, -0.51, -0.12], [0, 0, side * 0.12]);
-  }
-  add(new THREE.CylinderGeometry(0.5, 0.54, 0.12, 72), dark, [0, -0.88, 0]);
-  add(new THREE.TorusGeometry(0.49, 0.012, 8, 88), cyan, [0, -0.81, 0], [Math.PI / 2, 0, 0]);
-  return group;
-}
 function loadModel(url, anchor, kind) {
   const human = kind === 'human';
-  const fallbackColor = human ? 0xe89aa4 : 0x43d8ed;
-  let ready = false;
-  let fallback = null;
-  let auraAdded = false;
+  let settled = false;
+  let timeoutId = null;
 
-  const ensureFallback = (reason) => {
-    if (!anchor.userData.model) {
-      fallback = human ? createFallbackBrain() : createFallbackRobot();
-      centerAndScale(fallback, human ? 2.3 : 2.95);
-      anchor.add(fallback);
-      anchor.userData.model = fallback;
-      if (!auraAdded) {
-        addModelAura(anchor, fallbackColor);
-        auraAdded = true;
-      }
-    }
-    if (!ready) {
-      ready = true;
-      markModelReady(kind, false);
-    }
-    if (reason) console.warn('Using procedural fallback for', kind, reason);
+  const fail = (reason) => {
+    if (settled) return;
+    settled = true;
+    if (timeoutId !== null) clearTimeout(timeoutId);
+    console.error('High-quality 3D asset could not be loaded:', kind, reason);
+    showToast(human ? 'BRAIN MODEL COULD NOT BE LOADED' : 'ROBOT MODEL COULD NOT BE LOADED');
+    markModelReady(kind, false);
   };
 
-  // Never leave the whole experience locked behind a stalled external asset request.
-  const fallbackTimer = setTimeout(() => {
-    ensureFallback('asset request timed out');
-  }, 9000);
+  // These assets are repository-hosted, so no remote model CDN is required at runtime.
+  timeoutId = setTimeout(() => fail('Local GLB request timed out'), 20000);
 
   loader.load(url, (gltf) => {
-    clearTimeout(fallbackTimer);
+    // Ignore a late response if the request has already been marked as failed.
+    if (settled) return;
+    settled = true;
+    if (timeoutId !== null) clearTimeout(timeoutId);
+
     const model = gltf.scene;
-    styleLoadedModel(model, human);
+    styleLoadedModel(model);
     centerAndScale(model, human ? 2.35 : 3.05);
     if (human) {
       model.rotation.y = -0.2;
@@ -468,30 +312,19 @@ function loadModel(url, anchor, kind) {
     } else {
       model.rotation.y = 0.22;
     }
-    if (fallback && fallback.parent === anchor) anchor.remove(fallback);
+
     anchor.add(model);
     anchor.userData.model = model;
-    if (!auraAdded) {
-      addModelAura(anchor, fallbackColor);
-      auraAdded = true;
-    }
-    if (!ready) {
-      ready = true;
-      markModelReady(kind, true);
-    }
+    addModelAura(anchor, human ? 0xe89aa4 : 0x43d8ed);
+    markModelReady(kind, true);
   }, (progress) => {
     if (progress.total && readyCount < 2) {
       const percent = Math.min(98, Math.round(progress.loaded / progress.total * 100));
       loadingStatus.textContent = human ? 'LOADING BIOLOGICAL MODEL' : 'LOADING ARTIFICIAL MODEL';
       loadingPercent.textContent = String(percent).padStart(2, '0') + '%';
     }
-  }, (error) => {
-    clearTimeout(fallbackTimer);
-    console.warn('3D model could not be loaded:', kind, error);
-    ensureFallback('GLB download failed');
-  });
+  }, (error) => fail(error?.message || 'Local GLB download failed'));
 }
-
 function addModelAura(anchor, color) {
   const aura = makeGlow(color, 0.075);
   aura.scale.set(1.25, 1.12, 1.1);
@@ -516,7 +349,7 @@ function markModelReady(kind, success) {
   loadingBar.style.width = percent + '%';
   loadingStatus.textContent = success
     ? (readyCount < 2 ? 'MODEL LOADED / PREPARING SCENE' : 'NEUROVERSE READY')
-    : (readyCount < 2 ? 'USING LOCAL GEOMETRY FALLBACK' : 'SCENE READY / DEGRADED MODEL');
+    : (readyCount < 2 ? 'MODEL UNAVAILABLE / CHECK LOCAL ASSET' : 'SCENE READY / MODEL UNAVAILABLE');
   if (readyCount >= 2) {
     setTimeout(() => loadingScreen.classList.add('is-gone'), 450);
     showToast('Drag to orbit · Select a mind to begin');
@@ -589,135 +422,6 @@ const neuronBranchMat = new THREE.MeshStandardMaterial({ color: 0xf1b0ae, roughn
 const nucleusMat = new THREE.MeshPhysicalMaterial({ color: 0xb65a76, roughness: 0.22, clearcoat: 0.8 });
 const axonMat = new THREE.MeshStandardMaterial({ color: 0xd88799, roughness: 0.32, metalness: 0.08, emissive: 0x4d182c, emissiveIntensity: 0.1 });
 
-function buildFallbackSynapse(targetGroup) {
-  const root = new THREE.Group();
-  root.name = 'NeuroVerse local chemical synapse fallback';
-
-  const terminalMat = new THREE.MeshPhysicalMaterial({
-    color: 0xd895a3, roughness: 0.38, metalness: 0.03,
-    clearcoat: 0.62, clearcoatRoughness: 0.24,
-    transparent: true, opacity: 0.78, side: THREE.DoubleSide
-  });
-  const activeZoneMat = new THREE.MeshStandardMaterial({
-    color: 0xb96d83, roughness: 0.42, metalness: 0.08,
-    emissive: 0x401a35, emissiveIntensity: 0.16
-  });
-  const postsynapticMat = new THREE.MeshPhysicalMaterial({
-    color: 0x8e9bd0, roughness: 0.4, metalness: 0.04,
-    clearcoat: 0.5, clearcoatRoughness: 0.25
-  });
-  const densityMat = new THREE.MeshStandardMaterial({
-    color: 0x7183b9, roughness: 0.38, metalness: 0.12,
-    emissive: 0x172b58, emissiveIntensity: 0.2
-  });
-  const vesicleMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf0c7a6, roughness: 0.22, metalness: 0.04,
-    clearcoat: 0.85, clearcoatRoughness: 0.16
-  });
-  const cargoMat = new THREE.MeshBasicMaterial({ color: 0x65e5e3 });
-  const receptorMat = new THREE.MeshStandardMaterial({
-    color: 0x7be0dc, roughness: 0.3, metalness: 0.18,
-    emissive: 0x155d68, emissiveIntensity: 0.28
-  });
-  const proteinMat = new THREE.MeshStandardMaterial({
-    color: 0xe7d4be, roughness: 0.38, metalness: 0.08
-  });
-  const cleftMat = new THREE.MeshBasicMaterial({
-    color: 0x56cbd5, transparent: true, opacity: 0.12, depthWrite: false
-  });
-
-  const addEllipsoid = (material, position, scale) => {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 24), material);
-    mesh.position.set(position[0], position[1], position[2]);
-    mesh.scale.set(scale[0], scale[1], scale[2]);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    root.add(mesh);
-    return mesh;
-  };
-
-  // Presynaptic terminal and its curved active-zone membrane.
-  addEllipsoid(terminalMat, [0, 0.64, 0], [1.34, 0.7, 0.9]);
-  addEllipsoid(activeZoneMat, [0, 0.12, 0], [1.1, 0.055, 0.74]);
-
-  const rimPoints = [];
-  for (let i = 0; i <= 72; i++) {
-    const angle = (i / 72) * Math.PI * 2;
-    rimPoints.push(new THREE.Vector3(
-      Math.cos(angle) * 1.18,
-      0.15 + Math.sin(angle) * 0.035,
-      Math.sin(angle) * 0.78
-    ));
-  }
-  const terminalRim = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rimPoints), 112, 0.025, 8, false),
-    new THREE.MeshStandardMaterial({ color: 0xf1b6bd, roughness: 0.3, metalness: 0.08 })
-  );
-  root.add(terminalRim);
-
-  // Synaptic vesicles with visible neurotransmitter cargo.
-  const vesicleSites = [
-    [-0.78, 0.42, -0.25], [-0.43, 0.7, 0.12], [-0.08, 0.46, -0.35],
-    [0.3, 0.72, 0.22], [0.68, 0.43, -0.18], [0.78, 0.76, 0.35],
-    [-0.62, 0.86, 0.38], [0.08, 0.88, -0.12]
-  ];
-  for (const point of vesicleSites) {
-    addEllipsoid(vesicleMat, point, [0.135, 0.135, 0.135]);
-    addEllipsoid(cargoMat, [point[0], point[1], point[2] + 0.11], [0.043, 0.043, 0.043]);
-  }
-
-  // Voltage-gated calcium channels around the release zone.
-  for (const x of [-0.88, -0.48, 0.48, 0.88]) {
-    const channel = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.055, 0.07, 0.26, 14),
-      proteinMat
-    );
-    channel.position.set(x, 0.12, 0.48);
-    channel.castShadow = true;
-    root.add(channel);
-    const channelCap = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 8, 24), receptorMat);
-    channelCap.position.set(x, 0.255, 0.48);
-    root.add(channelCap);
-  }
-
-  // Synaptic cleft, postsynaptic density and dendritic spine.
-  addEllipsoid(cleftMat, [0, -0.045, 0], [1.16, 0.045, 0.75]);
-  addEllipsoid(postsynapticMat, [0, -0.58, 0], [1.22, 0.43, 0.86]);
-  addEllipsoid(densityMat, [0, -0.285, 0], [0.98, 0.055, 0.65]);
-
-  // A row of ionotropic receptors facing the cleft.
-  for (const x of [-0.72, -0.36, 0, 0.36, 0.72]) {
-    const receptorStem = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.035, 0.052, 0.22, 12),
-      receptorMat
-    );
-    receptorStem.position.set(x, -0.39, 0.23);
-    receptorStem.castShadow = true;
-    root.add(receptorStem);
-    const receptorHead = new THREE.Mesh(
-      new THREE.SphereGeometry(0.075, 16, 12),
-      proteinMat
-    );
-    receptorHead.position.set(x, -0.265, 0.23);
-    root.add(receptorHead);
-  }
-
-  // Trans-synaptic adhesion proteins bridge the narrow cleft.
-  for (const x of [-0.48, 0.48]) {
-    const adhesion = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.018, 0.018, 0.24, 10),
-      proteinMat
-    );
-    adhesion.position.set(x, 0.015, -0.3);
-    root.add(adhesion);
-  }
-
-  root.scale.setScalar(1.18);
-  targetGroup.add(root);
-  targetGroup.userData.model = root;
-  return root;
-}
-
 function loadBiologyModel(url, targetGroup, kind, targetSize) {
   let settled = false;
   let timeoutId = null;
@@ -725,26 +429,23 @@ function loadBiologyModel(url, targetGroup, kind, targetSize) {
     if (settled) return;
     settled = true;
     if (timeoutId !== null) clearTimeout(timeoutId);
-    console.warn(kind + ' model could not be loaded:', reason);
-    if (kind === 'neuron') {
-      showToast('LOCAL GLB UNAVAILABLE — USING LOCAL MORPHOLOGY DATA');
-      const status = document.getElementById('fieldNote');
-      if (status) status.textContent = 'The bundled GLB could not be loaded. Reconstructing the neuron from the local NeuroMorpho.Org tracing instead.';
-      loadReconstructedNeuron();
-      return;
-    }
-
-    showToast('LOCAL SYNAPSE FALLBACK / ANATOMICAL STRUCTURE');
+    console.error(kind + ' 3D asset could not be loaded:', reason);
     const status = document.getElementById('fieldNote');
-    if (status) status.textContent = 'The detailed synapse asset could not be reached. A local three-dimensional anatomical reconstruction is displayed instead.';
-    buildFallbackSynapse(targetGroup);
+    if (kind === 'neuron') {
+      showToast('RESTORING NEURON FROM LOCAL MORPHOLOGY DATA');
+      if (status) status.textContent = 'The detailed neuron GLB could not be loaded. Reconstructing the scientific morphology from the repository-hosted NeuroMorpho tracing.';
+      loadReconstructedNeuron();
+    } else {
+      showToast('SYNAPSE MODEL COULD NOT BE LOADED');
+      if (status) status.textContent = 'The high-detail synapse model could not be loaded. Check the local asset connection and reload the scene.';
+    }
   };
 
-  // Avoid leaving a blank detail scene when a large local GLB stalls on a slow connection.
-  timeoutId = setTimeout(() => fail('GLB request timed out'), 15000);
+  // Local GLB assets should complete without depending on a third-party model CDN.
+  timeoutId = setTimeout(() => fail('Local GLB request timed out'), 20000);
 
   loader.load(url, (gltf) => {
-    // A timed-out request may still finish later; do not layer it over the fallback.
+    // A timed-out request may still finish later; keep the scene deterministic.
     if (settled) return;
     if (timeoutId !== null) clearTimeout(timeoutId);
 
@@ -765,14 +466,7 @@ function loadBiologyModel(url, targetGroup, kind, targetSize) {
       if (!child.isMesh) return;
       child.castShadow = true;
       child.receiveShadow = true;
-      if (child.material) {
-        child.material.side = THREE.DoubleSide;
-        if ('roughness' in child.material) child.material.roughness = kind === 'neuron'
-          ? 0.64
-          : (kind === 'synapse' ? Math.max(child.material.roughness || 0.45, 0.4) : 0.43);
-        if ('metalness' in child.material) child.material.metalness = 0.02;
-        child.material.needsUpdate = true;
-      }
+      // Keep original GLB PBR materials and embedded texture maps untouched.
     });
     targetGroup.add(model);
     targetGroup.userData.model = model;
