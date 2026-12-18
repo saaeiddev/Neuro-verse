@@ -79,6 +79,7 @@ let cameraTween = null;
 let currentExperience = null;
 let currentTab = null;
 let readyCount = 0;
+let synapseModelLoadStarted = false;
 let pulseCurves = [];
 let aiPulseCurves = [];
 let toastTimer = null;
@@ -436,13 +437,16 @@ function loadBiologyModel(url, targetGroup, kind, targetSize) {
       if (status) status.textContent = 'The detailed neuron GLB could not be loaded. Reconstructing the scientific morphology from the repository-hosted NeuroMorpho tracing.';
       loadReconstructedNeuron();
     } else {
-      showToast('SYNAPSE MODEL COULD NOT BE LOADED');
-      if (status) status.textContent = 'The high-detail synapse model could not be loaded. Check the local asset connection and reload the scene.';
+      synapseModelLoadStarted = false;
+      showToast('SYNAPSE MODEL COULD NOT BE LOADED — TAP SYNAPSE TO RETRY');
+      if (status) status.textContent = 'The high-detail synapse model could not be loaded. Select SYNAPSE again to retry the local model download.';
     }
   };
 
-  // Local GLB assets should complete without depending on a third-party model CDN.
-  timeoutId = setTimeout(() => fail('Local GLB request timed out'), 20000);
+  // The synapse GLB is the largest detail asset (about 12 MB). Give it more time
+  // and load it only when requested, after the initial scene has settled.
+  const timeoutMs = kind === 'synapse' ? 120000 : 20000;
+  timeoutId = setTimeout(() => fail('Local GLB request timed out'), timeoutMs);
 
   loader.load(url, (gltf) => {
     // A timed-out request may still finish later; keep the scene deterministic.
@@ -900,8 +904,8 @@ function buildNeuron() {
 }
 
 function buildSynapse() {
-  // Load the detailed, local anatomical cutaway model.
-  loadBiologyModel('./assets/chemical-synapse.glb', synapseGroup, 'synapse', 4.35);
+  // The detailed local GLB is loaded on demand when the SYNAPSE tab is selected.
+  // This avoids competing with the initial brain, robot and cortical-neuron downloads.
 
   // The animation is attached to the actual release sites, channels and receptor
   // coordinates in the model rather than drifting through an arbitrary centre line.
@@ -1069,6 +1073,14 @@ function buildSynapse() {
     synapseResponseRings.push({ mesh: ring, phase: i * 0.57 });
   });
 }
+
+function loadSynapseModel() {
+  if (synapseModelLoadStarted) return;
+  synapseModelLoadStarted = true;
+  showToast('LOADING HIGH-DETAIL CHEMICAL SYNAPSE');
+  loadBiologyModel('./assets/chemical-synapse.glb', synapseGroup, 'synapse', 4.35);
+}
+
 const BRAIN_REGION_INFO = [
   { key: 'frontal', label: 'FRONTAL LOBE', color: 0xe5a080, point: [-0.42, 0.12, 0.78], labelPoint: [-0.88, 0.42, 1.18] },
   { key: 'parietal', label: 'PARIETAL LOBE', color: 0xb88bb0, point: [-0.42, 0.78, -0.06], labelPoint: [-0.72, 1.08, -0.02] },
@@ -2527,6 +2539,7 @@ function setDetailTab(kind, tab) {
     neuronGroup.visible = tab === 'neuron';
     synapseGroup.visible = tab === 'synapse';
     synapseGroup.scale.setScalar(window.innerWidth < 600 ? 0.62 : 0.9);
+    if (tab === 'synapse') loadSynapseModel();
     regionsGroup.visible = tab === 'regions';
     if (tab === 'regions') attachRegionBrain();
   } else {
