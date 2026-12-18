@@ -589,11 +589,142 @@ const neuronBranchMat = new THREE.MeshStandardMaterial({ color: 0xf1b0ae, roughn
 const nucleusMat = new THREE.MeshPhysicalMaterial({ color: 0xb65a76, roughness: 0.22, clearcoat: 0.8 });
 const axonMat = new THREE.MeshStandardMaterial({ color: 0xd88799, roughness: 0.32, metalness: 0.08, emissive: 0x4d182c, emissiveIntensity: 0.1 });
 
+function buildFallbackSynapse(targetGroup) {
+  const root = new THREE.Group();
+  root.name = 'NeuroVerse local chemical synapse fallback';
+
+  const terminalMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd895a3, roughness: 0.38, metalness: 0.03,
+    clearcoat: 0.62, clearcoatRoughness: 0.24,
+    transparent: true, opacity: 0.78, side: THREE.DoubleSide
+  });
+  const activeZoneMat = new THREE.MeshStandardMaterial({
+    color: 0xb96d83, roughness: 0.42, metalness: 0.08,
+    emissive: 0x401a35, emissiveIntensity: 0.16
+  });
+  const postsynapticMat = new THREE.MeshPhysicalMaterial({
+    color: 0x8e9bd0, roughness: 0.4, metalness: 0.04,
+    clearcoat: 0.5, clearcoatRoughness: 0.25
+  });
+  const densityMat = new THREE.MeshStandardMaterial({
+    color: 0x7183b9, roughness: 0.38, metalness: 0.12,
+    emissive: 0x172b58, emissiveIntensity: 0.2
+  });
+  const vesicleMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf0c7a6, roughness: 0.22, metalness: 0.04,
+    clearcoat: 0.85, clearcoatRoughness: 0.16
+  });
+  const cargoMat = new THREE.MeshBasicMaterial({ color: 0x65e5e3 });
+  const receptorMat = new THREE.MeshStandardMaterial({
+    color: 0x7be0dc, roughness: 0.3, metalness: 0.18,
+    emissive: 0x155d68, emissiveIntensity: 0.28
+  });
+  const proteinMat = new THREE.MeshStandardMaterial({
+    color: 0xe7d4be, roughness: 0.38, metalness: 0.08
+  });
+  const cleftMat = new THREE.MeshBasicMaterial({
+    color: 0x56cbd5, transparent: true, opacity: 0.12, depthWrite: false
+  });
+
+  const addEllipsoid = (material, position, scale) => {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 24), material);
+    mesh.position.set(position[0], position[1], position[2]);
+    mesh.scale.set(scale[0], scale[1], scale[2]);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    root.add(mesh);
+    return mesh;
+  };
+
+  // Presynaptic terminal and its curved active-zone membrane.
+  addEllipsoid(terminalMat, [0, 0.64, 0], [1.34, 0.7, 0.9]);
+  addEllipsoid(activeZoneMat, [0, 0.12, 0], [1.1, 0.055, 0.74]);
+
+  const rimPoints = [];
+  for (let i = 0; i <= 72; i++) {
+    const angle = (i / 72) * Math.PI * 2;
+    rimPoints.push(new THREE.Vector3(
+      Math.cos(angle) * 1.18,
+      0.15 + Math.sin(angle) * 0.035,
+      Math.sin(angle) * 0.78
+    ));
+  }
+  const terminalRim = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rimPoints), 112, 0.025, 8, false),
+    new THREE.MeshStandardMaterial({ color: 0xf1b6bd, roughness: 0.3, metalness: 0.08 })
+  );
+  root.add(terminalRim);
+
+  // Synaptic vesicles with visible neurotransmitter cargo.
+  const vesicleSites = [
+    [-0.78, 0.42, -0.25], [-0.43, 0.7, 0.12], [-0.08, 0.46, -0.35],
+    [0.3, 0.72, 0.22], [0.68, 0.43, -0.18], [0.78, 0.76, 0.35],
+    [-0.62, 0.86, 0.38], [0.08, 0.88, -0.12]
+  ];
+  for (const point of vesicleSites) {
+    addEllipsoid(vesicleMat, point, [0.135, 0.135, 0.135]);
+    addEllipsoid(cargoMat, [point[0], point[1], point[2] + 0.11], [0.043, 0.043, 0.043]);
+  }
+
+  // Voltage-gated calcium channels around the release zone.
+  for (const x of [-0.88, -0.48, 0.48, 0.88]) {
+    const channel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.07, 0.26, 14),
+      proteinMat
+    );
+    channel.position.set(x, 0.12, 0.48);
+    channel.castShadow = true;
+    root.add(channel);
+    const channelCap = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 8, 24), receptorMat);
+    channelCap.position.set(x, 0.255, 0.48);
+    root.add(channelCap);
+  }
+
+  // Synaptic cleft, postsynaptic density and dendritic spine.
+  addEllipsoid(cleftMat, [0, -0.045, 0], [1.16, 0.045, 0.75]);
+  addEllipsoid(postsynapticMat, [0, -0.58, 0], [1.22, 0.43, 0.86]);
+  addEllipsoid(densityMat, [0, -0.285, 0], [0.98, 0.055, 0.65]);
+
+  // A row of ionotropic receptors facing the cleft.
+  for (const x of [-0.72, -0.36, 0, 0.36, 0.72]) {
+    const receptorStem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035, 0.052, 0.22, 12),
+      receptorMat
+    );
+    receptorStem.position.set(x, -0.39, 0.23);
+    receptorStem.castShadow = true;
+    root.add(receptorStem);
+    const receptorHead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.075, 16, 12),
+      proteinMat
+    );
+    receptorHead.position.set(x, -0.265, 0.23);
+    root.add(receptorHead);
+  }
+
+  // Trans-synaptic adhesion proteins bridge the narrow cleft.
+  for (const x of [-0.48, 0.48]) {
+    const adhesion = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.018, 0.24, 10),
+      proteinMat
+    );
+    adhesion.position.set(x, 0.015, -0.3);
+    root.add(adhesion);
+  }
+
+  root.scale.setScalar(1.18);
+  targetGroup.add(root);
+  targetGroup.userData.model = root;
+  return root;
+}
+
 function loadBiologyModel(url, targetGroup, kind, targetSize) {
   let settled = false;
+  let timeoutId = null;
   const fail = (reason) => {
     if (settled) return;
     settled = true;
+    if (timeoutId !== null) clearTimeout(timeoutId);
     console.warn(kind + ' model could not be loaded:', reason);
     if (kind === 'neuron') {
       showToast('LOCAL GLB UNAVAILABLE — USING LOCAL MORPHOLOGY DATA');
@@ -602,13 +733,21 @@ function loadBiologyModel(url, targetGroup, kind, targetSize) {
       loadReconstructedNeuron();
       return;
     }
-    showToast(kind.toUpperCase() + ' MODEL UNAVAILABLE — CHECK CONNECTION');
+
+    showToast('LOCAL SYNAPSE FALLBACK / ANATOMICAL STRUCTURE');
     const status = document.getElementById('fieldNote');
-    if (status) status.textContent = kind === 'neuron'
-      ? 'The detailed neuron model could not be reached. Reload the page to retry the model download.'
-      : 'The synapse model could not be reached. Reload the page to retry the model download.';
+    if (status) status.textContent = 'The detailed synapse asset could not be reached. A local three-dimensional anatomical reconstruction is displayed instead.';
+    buildFallbackSynapse(targetGroup);
   };
+
+  // Avoid leaving a blank detail scene when a large local GLB stalls on a slow connection.
+  timeoutId = setTimeout(() => fail('GLB request timed out'), 15000);
+
   loader.load(url, (gltf) => {
+    // A timed-out request may still finish later; do not layer it over the fallback.
+    if (settled) return;
+    if (timeoutId !== null) clearTimeout(timeoutId);
+
     const model = gltf.scene;
     styleLoadedModel(model, true);
     if (kind === 'neuron' && Array.isArray(model.userData?.axonSignalPath) && model.userData.axonSignalPath.length > 1) {
@@ -658,7 +797,6 @@ function loadBiologyModel(url, targetGroup, kind, targetSize) {
     }
   }, undefined, (error) => fail(error?.message || 'GLB download failed'));
 }
-
 function addNeuronSegmentInstances(parent, segments, mat, radiusMultiplier = 1.8) {
   if (!segments.length) return null;
   const geometry = new THREE.CylinderGeometry(0.72, 1, 1, 20, 4, false);
